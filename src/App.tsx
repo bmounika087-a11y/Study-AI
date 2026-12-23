@@ -1136,6 +1136,7 @@ function StudyAIApp() {
                   profile={profile}
                   attempts={attempts}
                   language={language}
+                  subjects={allSubjects}
                   initialTopic={topicHint}
                   onSelectSubject={handleSelectSubject}
                   onAttemptSaved={(saved, addedMinutes) => {
@@ -1145,6 +1146,9 @@ function StudyAIApp() {
                       totalStudyMinutes: prev.totalStudyMinutes + addedMinutes,
                     }));
                   }}
+                  onAttemptDeleted={(id) =>
+                    setAttempts((prev) => prev.filter((a) => a.id !== id))
+                  }
                   onNavigate={handleNavigate}
                 />
               )}

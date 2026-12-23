@@ -106,17 +106,21 @@ export async function askTutor(input: {
 
 export async function generateQuiz(input: {
   subjectId: string;
+  subjectName?: string;
   topic: string;
   difficulty: DifficultyLevel;
   questionCount: number;
+  educationLevel?: 'school' | 'intermediate' | 'college';
   language?: AppLanguage;
   practiceMode?: 'standard' | 'weak_topic_boost';
+  excludePrompts?: string[];
 }): Promise<GeneratedQuiz> {
   return apiPost('/api/quiz/generate', input);
 }
 
 export async function assessQuiz(input: {
   subjectId: string;
+  subjectName?: string;
   topic: string;
   difficulty: DifficultyLevel;
   language?: AppLanguage;

@@ -315,14 +315,46 @@ app.post('/api/tutor', async (req: Request, res: Response) => {
   }
 });
 
+const customSubjectIdRegex = /^subj_[a-zA-Z0-9_-]{4,64}$/;
+const isSupportedQuizSubjectId = (id: string) =>
+  validSubjectIds.has(id) || customSubjectIdRegex.test(id);
+
+function resolveQuizSubjectMeta(subjectId: string, customName?: string): { id: string; name: string } {
+  if (validSubjectIds.has(subjectId)) {
+    const builtIn = getSubjectById(subjectId);
+    return { id: builtIn.id, name: builtIn.name };
+  }
+  const cleanName = (customName || '').trim().slice(0, 60) || 'Custom Subject';
+  return { id: subjectId, name: cleanName };
+}
+
+function shuffleOptionsWithAnswer(options: string[], correctIndex: number): {
+  options: string[];
+  correctIndex: number;
+} {
+  const indexed = options.map((text, idx) => ({ text, isCorrect: idx === correctIndex }));
+  for (let i = indexed.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [indexed[i], indexed[j]] = [indexed[j], indexed[i]];
+  }
+  const nextCorrect = Math.max(0, indexed.findIndex((item) => item.isCorrect));
+  return {
+    options: indexed.map((item) => item.text),
+    correctIndex: nextCorrect,
+  };
+}
+
 // 2. Quiz & Smart Practice Generator
 const quizGenerateSchema = z.object({
-  subjectId: z.string().min(1).max(64).refine((id) => validSubjectIds.has(id), 'Invalid subject'),
+  subjectId: z.string().min(1).max(64).refine(isSupportedQuizSubjectId, 'Invalid subject'),
+  subjectName: z.string().trim().max(80).optional(),
   topic: z.string().trim().min(1).max(120),
   difficulty: z.enum(['beginner', 'intermediate', 'advanced']),
   questionCount: z.number().int().min(3).max(10),
+  educationLevel: z.enum(['school', 'intermediate', 'college']).optional().default('college'),
   language: languageSchema,
   practiceMode: z.enum(['standard', 'weak_topic_boost']).optional().default('standard'),
+  excludePrompts: z.array(z.string().trim().max(300)).max(15).optional().default([]),
 });
 
 app.post('/api/quiz/generate', async (req: Request, res: Response) => {
@@ -332,22 +364,55 @@ app.post('/api/quiz/generate', async (req: Request, res: Response) => {
     return;
   }
 
-  const { subjectId, topic, difficulty, questionCount, language, practiceMode } = parsed.data;
-  const subject = getSubjectById(subjectId);
+  const {
+    subjectId,
+    subjectName,
+    topic,
+    difficulty,
+    questionCount,
+    educationLevel,
+    language,
+    practiceMode,
+    excludePrompts,
+  } = parsed.data;
+  const subject = resolveQuizSubjectMeta(subjectId, subjectName);
+
+  const difficultyGuide =
+    difficulty === 'beginner'
+      ? 'Easy (foundational recall, core definitions, and straightforward examples)'
+      : difficulty === 'advanced'
+        ? 'Hard (analytical reasoning, multi-step problem solving, edge cases, and synthesis)'
+        : 'Medium (conceptual understanding, application, and comparing key principles)';
+
+  const levelGuide =
+    educationLevel === 'school'
+      ? 'Target level: School student (Classes 6–10). Keep wording approachable and clear.'
+      : educationLevel === 'intermediate'
+        ? 'Target level: Intermediate / High School (Classes 11–12). Match board & entrance exam rigor.'
+        : 'Target level: College / University student. Match undergraduate course depth.';
 
   const modeNote =
     practiceMode === 'weak_topic_boost'
       ? 'This is a remedial Smart Practice session for a weak topic. Build confidence gradually from foundational concepts to applied reasoning, and make every explanation extra clear.'
       : 'Make questions varied, conceptually meaningful, and accurately keyed.';
 
+  const avoidNote =
+    excludePrompts.length > 0
+      ? `\nDo NOT repeat or closely paraphrase any of these previously asked questions:\n${excludePrompts
+          .slice(0, 10)
+          .map((p) => `- ${p}`)
+          .join('\n')}`
+      : '';
+
   try {
     const interaction = await ai.interactions.create({
       model: TEXT_MODEL,
       system_instruction: [
-        'You are an expert curriculum designer. Create clear, unambiguous multiple-choice questions with exactly 4 distinct options, 1 unambiguously correct answer, a concise explanation, and a short concept tag.',
+        'You are an expert curriculum designer. Create clear, unambiguous multiple-choice questions with exactly 4 distinct options, 1 unambiguously correct answer, a helpful educational explanation that clarifies why the answer is right, and a short concept tag.',
+        'Vary the position of the correct answer naturally across option indices 0, 1, 2, and 3.',
         languageDirective(language),
       ].join('\n'),
-      input: `Generate a ${difficulty} difficulty quiz for ${subject.name} on the topic "${topic}" with exactly ${questionCount} questions. ${modeNote}`,
+      input: `Generate a ${difficultyGuide} quiz for ${subject.name} on the topic "${topic}" with exactly ${questionCount} unique questions. ${levelGuide} ${modeNote}${avoidNote}`,
       store: false,
       generation_config: { thinking_level: 'minimal' },
       response_format: {
@@ -393,21 +458,33 @@ app.post('/api/quiz/generate', async (req: Request, res: Response) => {
     const normalizedQuestions = (data.questions ?? [])
       .slice(0, questionCount)
       .map((q, idx) => {
-        const options = Array.isArray(q.options) ? q.options.slice(0, 4).map(String) : [];
-        const correctIndex =
-          typeof q.correctIndex === 'number' && q.correctIndex >= 0 && q.correctIndex < options.length
+        const rawOptions = Array.isArray(q.options)
+          ? q.options.slice(0, 4).map((opt) => String(opt || '').trim().slice(0, 300))
+          : [];
+        const rawCorrect =
+          typeof q.correctIndex === 'number' &&
+          Number.isInteger(q.correctIndex) &&
+          q.correctIndex >= 0 &&
+          q.correctIndex < rawOptions.length
             ? q.correctIndex
             : 0;
+        const shuffled =
+          rawOptions.length === 4
+            ? shuffleOptionsWithAnswer(rawOptions, rawCorrect)
+            : { options: rawOptions, correctIndex: rawCorrect };
+        const cleanExplanation =
+          String(q.explanation || '').trim().slice(0, 600) ||
+          `The correct answer is "${shuffled.options[shuffled.correctIndex] ?? ''}".`;
         return {
           id: `q${idx + 1}`,
-          prompt: String(q.prompt || '').slice(0, 600),
-          options,
-          correctIndex,
-          explanation: String(q.explanation || '').slice(0, 600),
-          conceptTag: String(q.conceptTag || topic).slice(0, 60),
+          prompt: String(q.prompt || '').trim().slice(0, 600),
+          options: shuffled.options,
+          correctIndex: shuffled.correctIndex,
+          explanation: cleanExplanation,
+          conceptTag: String(q.conceptTag || topic).trim().slice(0, 60) || topic.slice(0, 60),
         };
       })
-      .filter((q) => q.prompt && q.options.length === 4);
+      .filter((q) => q.prompt && q.options.length === 4 && q.options.every((opt) => opt.length > 0));
 
     if (normalizedQuestions.length === 0) {
       res.status(502).json({ error: 'Generated quiz format was incomplete. Please try again.' });
@@ -415,7 +492,7 @@ app.post('/api/quiz/generate', async (req: Request, res: Response) => {
     }
 
     res.json({
-      title: String(data.title || `${subject.name}: ${topic}`).slice(0, 120),
+      title: String(data.title || `${subject.name}: ${topic}`).trim().slice(0, 120),
       subjectId: subject.id,
       subjectName: subject.name,
       topic,
@@ -429,7 +506,8 @@ app.post('/api/quiz/generate', async (req: Request, res: Response) => {
 
 // 3. Automatic Quiz Assessment
 const quizAssessSchema = z.object({
-  subjectId: z.string().min(1).max(64).refine((id) => validSubjectIds.has(id), 'Invalid subject'),
+  subjectId: z.string().min(1).max(64).refine(isSupportedQuizSubjectId, 'Invalid subject'),
+  subjectName: z.string().trim().max(80).optional(),
   topic: z.string().trim().min(1).max(120),
   difficulty: z.enum(['beginner', 'intermediate', 'advanced']),
   language: languageSchema,
@@ -456,13 +534,16 @@ app.post('/api/quiz/assess', async (req: Request, res: Response) => {
     return;
   }
 
-  const { subjectId, topic, difficulty, language, questions, selectedAnswers } = parsed.data;
-  const subject = getSubjectById(subjectId);
+  const { subjectId, subjectName, topic, difficulty, language, questions, selectedAnswers } =
+    parsed.data;
+  const subject = resolveQuizSubjectMeta(subjectId, subjectName);
 
   let correctCount = 0;
+  let answeredCount = 0;
   const conceptStats = new Map<string, { correct: number; total: number }>();
   const questionNotes = questions.map((q, idx) => {
     const selectedIndex = selectedAnswers[idx];
+    if (selectedIndex >= 0) answeredCount += 1;
     const isCorrect = selectedIndex === q.correctIndex;
     if (isCorrect) correctCount += 1;
 
@@ -482,7 +563,10 @@ app.post('/api/quiz/assess', async (req: Request, res: Response) => {
   });
 
   const totalQuestions = questions.length;
+  const unansweredCount = Math.max(0, totalQuestions - answeredCount);
+  const incorrectCount = Math.max(0, answeredCount - correctCount);
   const scorePercent = Math.round((correctCount / totalQuestions) * 100);
+  const accuracyPercent = answeredCount > 0 ? Math.round((correctCount / answeredCount) * 100) : 0;
 
   const strengths: string[] = [];
   const weaknesses: string[] = [];
@@ -511,10 +595,10 @@ app.post('/api/quiz/assess', async (req: Request, res: Response) => {
       ].join('\n'),
       input: [
         `Subject: ${subject.name} | Topic: ${topic} | Difficulty: ${difficulty}`,
-        `Score: ${correctCount}/${totalQuestions} (${scorePercent}%)`,
+        `Score: ${correctCount}/${totalQuestions} (${scorePercent}%) | Accuracy on answered: ${accuracyPercent}% (${answeredCount} answered, ${unansweredCount} skipped)`,
         `Strong concepts: ${strengths.join(', ') || 'Still building foundation'}`,
         `Concepts needing review: ${weaknesses.join(', ') || 'None — strong mastery across tested items'}`,
-        missedPrompts ? `Missed questions:\n${missedPrompts}` : 'The student answered every question correctly.',
+        missedPrompts ? `Missed or skipped questions:\n${missedPrompts}` : 'The student answered every question correctly.',
         'Write a crisp 2–4 sentence diagnostic assessment explaining what went well and the single most impactful next study step.',
       ].join('\n\n'),
       generation_config: { thinking_level: 'minimal' },
@@ -539,7 +623,11 @@ app.post('/api/quiz/assess', async (req: Request, res: Response) => {
   res.json({
     totalQuestions,
     correctCount,
+    incorrectCount,
+    answeredCount,
+    unansweredCount,
     scorePercent,
+    accuracyPercent,
     aiFeedback,
     strengths,
     weaknesses,

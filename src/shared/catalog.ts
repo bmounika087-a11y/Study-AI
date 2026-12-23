@@ -963,7 +963,11 @@ export interface GeneratedQuiz {
 export interface QuizEvaluationResult {
   totalQuestions: number;
   correctCount: number;
+  incorrectCount?: number;
+  answeredCount?: number;
+  unansweredCount?: number;
   scorePercent: number;
+  accuracyPercent?: number;
   aiFeedback: string;
   strengths: string[];
   weaknesses: string[];
