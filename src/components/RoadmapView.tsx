@@ -14,11 +14,13 @@ import {
   Volume2,
 } from 'lucide-react';
 import {
+  SUBJECTS,
   computeTopicMastery,
   getLanguageMeta,
   getSubjectById,
   type AppLanguage,
   type StudyPlanStatus,
+  type SubjectDefinition,
 } from '../shared/catalog';
 import { generateLearningRoadmap, synthesizeVoice } from '../lib/api';
 import {
@@ -36,6 +38,7 @@ interface RoadmapViewProps {
   profile: StudentProfileDoc;
   attempts: QuizAttemptDoc[];
   language: AppLanguage;
+  subjects?: SubjectDefinition[];
   onNavigate: (section: NavSection, topic?: string) => void;
 }
 
@@ -43,9 +46,10 @@ export function RoadmapView({
   profile,
   attempts,
   language,
+  subjects = SUBJECTS,
   onNavigate,
 }: RoadmapViewProps) {
-  const subject = getSubjectById(profile.selectedSubjectId);
+  const subject = getSubjectById(profile.selectedSubjectId, subjects);
   const [milestones, setMilestones] = useState<RoadmapMilestoneDoc[]>([]);
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
@@ -99,6 +103,7 @@ export function RoadmapView({
     try {
       const { phases } = await generateLearningRoadmap({
         subjectId: profile.selectedSubjectId,
+        subjectName: subject.name,
         learningGoal: profile.learningGoal,
         language,
         topicStats: topicStats.slice(0, 12).map((t) => ({
@@ -185,7 +190,13 @@ export function RoadmapView({
       await audio.play();
     } catch (err) {
       setSpeakingId(null);
-      setError(err instanceof Error ? err.message : 'Could not play voice readout right now.');
+      setError(
+        err instanceof DOMException && err.name === 'NotAllowedError'
+          ? 'Tap Listen again to allow audio playback in your browser.'
+          : err instanceof Error
+            ? err.message
+            : 'Could not play voice readout right now.',
+      );
     }
   };
 
@@ -470,7 +481,7 @@ export function RoadmapView({
                     </div>
                     <div className="min-w-0">
                       <p className="text-xs text-slate-500 tabular-nums">
-                        {getSubjectById(m.subjectId).name} · {m.estimatedHours} hrs · Target {m.targetMastery}% ·{' '}
+                        {getSubjectById(m.subjectId, subjects).name} · {m.estimatedHours} hrs · Target {m.targetMastery}% ·{' '}
                         {getLanguageMeta(m.language).shortLabel}
                       </p>
                       <h3 className="font-display text-lg font-bold text-slate-900 mt-0.5">

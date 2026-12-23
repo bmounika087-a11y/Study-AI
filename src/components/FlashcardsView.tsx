@@ -22,6 +22,7 @@ import {
   type AppLanguage,
   type FlashcardItem,
   type GeneratedFlashcardDeck,
+  type SubjectDefinition,
 } from '../shared/catalog';
 import { generateFlashcards, synthesizeVoice } from '../lib/api';
 import {
@@ -34,6 +35,7 @@ interface FlashcardsViewProps {
   profile: StudentProfileDoc;
   attempts: QuizAttemptDoc[];
   language: AppLanguage;
+  subjects?: SubjectDefinition[];
   initialTopic?: string;
   onSelectSubject: (subjectId: string) => void;
   onContentCreated: () => void;
@@ -45,11 +47,12 @@ export function FlashcardsView({
   profile,
   attempts,
   language,
+  subjects = SUBJECTS,
   initialTopic,
   onSelectSubject,
   onContentCreated,
 }: FlashcardsViewProps) {
-  const activeSubject = getSubjectById(profile.selectedSubjectId);
+  const activeSubject = getSubjectById(profile.selectedSubjectId, subjects);
   const [topic, setTopic] = useState(initialTopic || activeSubject.topics[0] || '');
   const [cardCount, setCardCount] = useState(6);
   const [generating, setGenerating] = useState(false);
@@ -143,6 +146,7 @@ export function FlashcardsView({
     try {
       const result = await generateFlashcards({
         subjectId: activeSubject.id,
+        subjectName: activeSubject.name,
         topic: chosenTopic,
         count: cardCount,
         language,
@@ -232,7 +236,11 @@ export function FlashcardsView({
     } catch (err) {
       setSpeaking(false);
       setError(
-        err instanceof Error ? err.message : 'Could not read card aloud right now.',
+        err instanceof DOMException && err.name === 'NotAllowedError'
+          ? 'Tap Listen again to allow audio playback in your browser.'
+          : err instanceof Error
+            ? err.message
+            : 'Could not read card aloud right now.',
       );
     }
   };
@@ -302,7 +310,7 @@ export function FlashcardsView({
             aria-label="Select subject for flashcards"
             className="relative z-10 px-3.5 py-2 rounded-xl border border-white/30 bg-white/95 text-sm font-medium text-slate-900 cursor-pointer shrink-0"
           >
-            {SUBJECTS.map((s) => (
+            {subjects.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.name}
               </option>

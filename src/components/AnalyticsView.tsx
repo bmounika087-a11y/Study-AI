@@ -30,6 +30,7 @@ import {
   getSubjectById,
   type AppLanguage,
   type StudyPlanStatus,
+  type SubjectDefinition,
 } from '../shared/catalog';
 import { getMasteryLabel } from '../shared/i18n';
 import { fetchStudyRecommendations, type ProgressSummaryResponse } from '../lib/api';
@@ -49,6 +50,7 @@ interface AnalyticsViewProps {
   attempts: QuizAttemptDoc[];
   plans: StudyPlanDoc[];
   language: AppLanguage;
+  subjects?: SubjectDefinition[];
   progressSummary?: ProgressSummaryResponse | null;
   onAttemptDeleted: (id: string) => void;
   onPlansChanged: (plans: StudyPlanDoc[]) => void;
@@ -60,6 +62,7 @@ export function AnalyticsView({
   attempts,
   plans,
   language,
+  subjects = SUBJECTS,
   progressSummary,
   onAttemptDeleted,
   onPlansChanged,
@@ -130,6 +133,7 @@ export function AnalyticsView({
     try {
       const response = await fetchStudyRecommendations({
         subjectId: profile.selectedSubjectId,
+        subjectName: activeSubject.name,
         learningGoal: profile.learningGoal,
         language,
         attempts: attempts.slice(0, 15).map((a) => ({
@@ -212,7 +216,7 @@ export function AnalyticsView({
     }
   };
 
-  const activeSubject = getSubjectById(profile.selectedSubjectId);
+  const activeSubject = getSubjectById(profile.selectedSubjectId, subjects);
   const strongTopics = topicRows.filter((t) => t.band === 'strong');
   const averageTopics = topicRows.filter((t) => t.band === 'average');
   const practiceTopics = topicRows.filter((t) => t.band === 'weak');
@@ -624,7 +628,7 @@ export function AnalyticsView({
               className="px-3 py-2 rounded-xl border border-slate-200 bg-white/90 text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-400 cursor-pointer"
             >
               <option value="all">All subjects</option>
-              {SUBJECTS.map((s) => (
+              {subjects.map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.name}
                 </option>

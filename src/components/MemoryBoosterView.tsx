@@ -12,11 +12,13 @@ import {
   WalletCards,
 } from 'lucide-react';
 import {
+  SUBJECTS,
   computeTopicMastery,
   getScoreMood,
   getSubjectById,
   type AppLanguage,
   type GamificationStats,
+  type SubjectDefinition,
 } from '../shared/catalog';
 import { getMasteryLabel } from '../shared/i18n';
 import type { QuizAttemptDoc, StudentProfileDoc, StudyPlanDoc } from '../lib/firebase';
@@ -29,6 +31,7 @@ interface MemoryBoosterViewProps {
   plans: StudyPlanDoc[];
   contentCount: number;
   language: AppLanguage;
+  subjects?: SubjectDefinition[];
   gamification: GamificationStats;
   onSelectSubject: (subjectId: string) => void;
   onNavigate: (section: NavSection, topic?: string) => void;
@@ -40,11 +43,12 @@ export function MemoryBoosterView({
   plans,
   contentCount,
   language,
+  subjects = SUBJECTS,
   gamification,
   onSelectSubject,
   onNavigate,
 }: MemoryBoosterViewProps) {
-  const activeSubject = getSubjectById(profile.selectedSubjectId);
+  const activeSubject = getSubjectById(profile.selectedSubjectId, subjects);
   const completedPlans = useMemo(
     () => plans.filter((p) => p.status === 'completed').length,
     [plans],

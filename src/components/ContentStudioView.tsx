@@ -18,6 +18,7 @@ import {
   type AppLanguage,
   type ContentType,
   type DifficultyLevel,
+  type SubjectDefinition,
 } from '../shared/catalog';
 import { CONTENT_TYPE_LABELS } from '../shared/i18n';
 import { generateStudyContent, synthesizeVoice } from '../lib/api';
@@ -32,6 +33,7 @@ import {
 interface ContentStudioViewProps {
   profile: StudentProfileDoc;
   language: AppLanguage;
+  subjects?: SubjectDefinition[];
   onSelectSubject: (subjectId: string) => Promise<void>;
   onContentCreated?: () => void;
 }
@@ -47,10 +49,11 @@ const FORMATS: ContentType[] = [
 export function ContentStudioView({
   profile,
   language,
+  subjects = SUBJECTS,
   onSelectSubject,
   onContentCreated,
 }: ContentStudioViewProps) {
-  const subject = getSubjectById(profile.selectedSubjectId);
+  const subject = getSubjectById(profile.selectedSubjectId, subjects);
   const [contentType, setContentType] = useState<ContentType>('notes');
   const [topic, setTopic] = useState(subject.topics[0] || '');
   const [difficulty, setDifficulty] = useState<DifficultyLevel>('intermediate');
@@ -98,6 +101,7 @@ export function ContentStudioView({
     try {
       const result = await generateStudyContent({
         subjectId: profile.selectedSubjectId,
+        subjectName: subject.name,
         topic: cleanTopic,
         contentType,
         difficulty,
@@ -153,7 +157,13 @@ export function ContentStudioView({
       await audio.play();
     } catch (err) {
       setSpeaking(false);
-      setError(err instanceof Error ? err.message : 'Voice playback unavailable.');
+      setError(
+        err instanceof DOMException && err.name === 'NotAllowedError'
+          ? 'Tap Listen again to allow audio playback in your browser.'
+          : err instanceof Error
+            ? err.message
+            : 'Voice playback unavailable.',
+      );
     }
   };
 
@@ -219,7 +229,7 @@ export function ContentStudioView({
               aria-label="Content subject"
               className="md:col-span-3 px-3.5 py-2.5 rounded-lg border border-slate-200 bg-white text-sm text-slate-800"
             >
-              {SUBJECTS.map((s) => (
+              {subjects.map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.name}
                 </option>

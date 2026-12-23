@@ -97,6 +97,22 @@ function rateLimitApi(req: Request, res: Response, next: NextFunction) {
 app.use('/api', rateLimitApi);
 
 const validSubjectIds = new Set(SUBJECTS.map((s) => s.id));
+const customSubjectIdRegex = /^subj_[a-zA-Z0-9_-]{4,64}$/;
+const isSupportedSubjectId = (id: string) =>
+  validSubjectIds.has(id) || customSubjectIdRegex.test(id);
+
+function resolveSubjectMeta(
+  subjectId: string,
+  customName?: string,
+): { id: string; name: string; topics: string[] } {
+  if (validSubjectIds.has(subjectId)) {
+    const builtIn = getSubjectById(subjectId);
+    return { id: builtIn.id, name: builtIn.name, topics: builtIn.topics };
+  }
+  const cleanName = (customName || '').trim().slice(0, 80) || 'Custom Subject';
+  return { id: subjectId, name: cleanName, topics: ['Foundations', 'Core Concepts', 'Applications'] };
+}
+
 const languageSchema = z.enum(['en', 'te', 'hi', 'ta']).optional().default('en');
 
 function languageDirective(lang: AppLanguage): string {
@@ -230,7 +246,8 @@ app.post('/api/progress/summary', (req: Request, res: Response) => {
 
 // 1. Smart AI Assistant / Tutor
 const tutorRequestSchema = z.object({
-  subjectId: z.string().min(1).max(64).refine((id) => validSubjectIds.has(id), 'Invalid subject'),
+  subjectId: z.string().min(1).max(64).refine(isSupportedSubjectId, 'Invalid subject'),
+  subjectName: z.string().trim().max(80).optional(),
   topic: z.string().max(120).optional(),
   learningGoal: z.string().max(160).optional(),
   language: languageSchema,
@@ -261,8 +278,8 @@ app.post('/api/tutor', async (req: Request, res: Response) => {
     return;
   }
 
-  const { subjectId, topic, learningGoal, language, teachingStyle, message, history = [] } = parsed.data;
-  const subject = getSubjectById(subjectId);
+  const { subjectId, subjectName, topic, learningGoal, language, teachingStyle, message, history = [] } = parsed.data;
+  const subject = resolveSubjectMeta(subjectId, subjectName);
 
   const styleGuide =
     teachingStyle === 'simple'
@@ -315,18 +332,8 @@ app.post('/api/tutor', async (req: Request, res: Response) => {
   }
 });
 
-const customSubjectIdRegex = /^subj_[a-zA-Z0-9_-]{4,64}$/;
-const isSupportedQuizSubjectId = (id: string) =>
-  validSubjectIds.has(id) || customSubjectIdRegex.test(id);
-
-function resolveQuizSubjectMeta(subjectId: string, customName?: string): { id: string; name: string } {
-  if (validSubjectIds.has(subjectId)) {
-    const builtIn = getSubjectById(subjectId);
-    return { id: builtIn.id, name: builtIn.name };
-  }
-  const cleanName = (customName || '').trim().slice(0, 60) || 'Custom Subject';
-  return { id: subjectId, name: cleanName };
-}
+const isSupportedQuizSubjectId = isSupportedSubjectId;
+const resolveQuizSubjectMeta = resolveSubjectMeta;
 
 function shuffleOptionsWithAnswer(options: string[], correctIndex: number): {
   options: string[];
@@ -637,7 +644,8 @@ app.post('/api/quiz/assess', async (req: Request, res: Response) => {
 
 // 4. Personalized Study Recommendations
 const recommendationsSchema = z.object({
-  subjectId: z.string().min(1).max(64).refine((id) => validSubjectIds.has(id), 'Invalid subject'),
+  subjectId: z.string().min(1).max(64).refine(isSupportedSubjectId, 'Invalid subject'),
+  subjectName: z.string().trim().max(80).optional(),
   learningGoal: z.string().max(160).optional(),
   language: languageSchema,
   attempts: z
@@ -661,8 +669,8 @@ app.post('/api/recommendations', async (req: Request, res: Response) => {
     return;
   }
 
-  const { subjectId, learningGoal, language, attempts } = parsed.data;
-  const subject = getSubjectById(subjectId);
+  const { subjectId, subjectName, learningGoal, language, attempts } = parsed.data;
+  const subject = resolveSubjectMeta(subjectId, subjectName);
 
   const performanceDigest =
     attempts.length > 0
@@ -752,7 +760,8 @@ app.post('/api/recommendations', async (req: Request, res: Response) => {
 
 // 5. Visual AI Learning — Interactive Concept Flow Diagram & Breakdown
 const visualLessonSchema = z.object({
-  subjectId: z.string().min(1).max(64).refine((id) => validSubjectIds.has(id), 'Invalid subject'),
+  subjectId: z.string().min(1).max(64).refine(isSupportedSubjectId, 'Invalid subject'),
+  subjectName: z.string().trim().max(80).optional(),
   topic: z.string().trim().min(1).max(140),
   language: languageSchema,
 });
@@ -764,8 +773,8 @@ app.post('/api/visual-lesson', async (req: Request, res: Response) => {
     return;
   }
 
-  const { subjectId, topic, language } = parsed.data;
-  const subject = getSubjectById(subjectId);
+  const { subjectId, subjectName, topic, language } = parsed.data;
+  const subject = resolveSubjectMeta(subjectId, subjectName);
 
   try {
     const interaction = await ai.interactions.create({
@@ -872,7 +881,8 @@ app.post('/api/visual-lesson', async (req: Request, res: Response) => {
 
 // 6. Generative AI Content Studio (Notes, Summaries, Question Papers, Explanations, Revision Sheets)
 const contentGenerateSchema = z.object({
-  subjectId: z.string().min(1).max(64).refine((id) => validSubjectIds.has(id), 'Invalid subject'),
+  subjectId: z.string().min(1).max(64).refine(isSupportedSubjectId, 'Invalid subject'),
+  subjectName: z.string().trim().max(80).optional(),
   topic: z.string().trim().min(1).max(140),
   contentType: z.enum(['notes', 'summary', 'question_paper', 'explanation', 'revision_sheet']),
   difficulty: z.enum(['beginner', 'intermediate', 'advanced']),
@@ -886,8 +896,8 @@ app.post('/api/content/generate', async (req: Request, res: Response) => {
     return;
   }
 
-  const { subjectId, topic, contentType, difficulty, language } = parsed.data;
-  const subject = getSubjectById(subjectId);
+  const { subjectId, subjectName, topic, contentType, difficulty, language } = parsed.data;
+  const subject = resolveSubjectMeta(subjectId, subjectName);
 
   const formatPrompt: Record<typeof contentType, string> = {
     notes:
@@ -950,7 +960,8 @@ app.post('/api/content/generate', async (req: Request, res: Response) => {
 
 // 7. Personalized Learning Roadmap
 const roadmapGenerateSchema = z.object({
-  subjectId: z.string().min(1).max(64).refine((id) => validSubjectIds.has(id), 'Invalid subject'),
+  subjectId: z.string().min(1).max(64).refine(isSupportedSubjectId, 'Invalid subject'),
+  subjectName: z.string().trim().max(80).optional(),
   learningGoal: z.string().max(160).optional(),
   language: languageSchema,
   topicStats: z
@@ -971,8 +982,8 @@ app.post('/api/roadmap/generate', async (req: Request, res: Response) => {
     return;
   }
 
-  const { subjectId, learningGoal, language, topicStats } = parsed.data;
-  const subject = getSubjectById(subjectId);
+  const { subjectId, subjectName, learningGoal, language, topicStats } = parsed.data;
+  const subject = resolveSubjectMeta(subjectId, subjectName);
 
   const statsText =
     topicStats.length > 0
@@ -1131,7 +1142,7 @@ app.post('/api/voice/transcribe', async (req: Request, res: Response) => {
 
 // 9. Voice Assistance — Text-to-Speech (supports en-US and te-IN)
 const speakSchema = z.object({
-  text: z.string().trim().min(1).max(1600),
+  text: z.string().trim().min(1).max(12000),
   voice: z.enum(['Kore', 'Puck', 'Charon', 'Fenrir', 'Zephyr']).optional(),
   language: languageSchema,
 });
@@ -1208,7 +1219,8 @@ app.post('/api/voice/speak', async (req: Request, res: Response) => {
 
 // 10. Active Recall Flashcard Deck Generator
 const flashcardsSchema = z.object({
-  subjectId: z.string().min(1).max(64).refine((id) => validSubjectIds.has(id), 'Invalid subject'),
+  subjectId: z.string().min(1).max(64).refine(isSupportedSubjectId, 'Invalid subject'),
+  subjectName: z.string().trim().max(80).optional(),
   topic: z.string().trim().min(1).max(120),
   count: z.number().int().min(4).max(12).default(6),
   language: languageSchema,
@@ -1222,8 +1234,8 @@ app.post('/api/flashcards', async (req: Request, res: Response) => {
     return;
   }
 
-  const { subjectId, topic, count, language, mode } = parsed.data;
-  const subject = getSubjectById(subjectId);
+  const { subjectId, subjectName, topic, count, language, mode } = parsed.data;
+  const subject = resolveSubjectMeta(subjectId, subjectName);
 
   const modeNote =
     mode === 'weak_topic'
@@ -1307,7 +1319,8 @@ const allowedDocTextMimes = new Set([
 ]);
 
 const documentAnalyzeSchema = z.object({
-  subjectId: z.string().min(1).max(64).refine((id) => validSubjectIds.has(id), 'Invalid subject'),
+  subjectId: z.string().min(1).max(64).refine(isSupportedSubjectId, 'Invalid subject'),
+  subjectName: z.string().trim().max(80).optional(),
   fileName: z.string().trim().min(1).max(160),
   mimeType: z.string().trim().min(1).max(100),
   fileBase64: z.string().min(4).max(8_000_000).optional(),
@@ -1324,9 +1337,9 @@ app.post('/api/documents/analyze', async (req: Request, res: Response) => {
     return;
   }
 
-  const { subjectId, fileName, mimeType, fileBase64, textContent, mode, question, language } =
+  const { subjectId, subjectName, fileName, mimeType, fileBase64, textContent, mode, question, language } =
     parsed.data;
-  const subject = getSubjectById(subjectId);
+  const subject = resolveSubjectMeta(subjectId, subjectName);
   const baseMime = mimeType.split(';')[0].trim().toLowerCase();
 
   const contentBlocks: Array<
@@ -1510,7 +1523,8 @@ app.post('/api/documents/analyze', async (req: Request, res: Response) => {
 
 // 12. Document Storage Metadata Validator
 const documentValidateSchema = z.object({
-  subjectId: z.string().min(1).max(64).refine((id) => validSubjectIds.has(id), 'Invalid subject'),
+  subjectId: z.string().min(1).max(64).refine(isSupportedSubjectId, 'Invalid subject'),
+  subjectName: z.string().trim().max(80).optional(),
   fileName: z.string().trim().min(1).max(160),
   mimeType: z.string().trim().min(1).max(100),
   sizeBytes: z.number().int().min(1).max(5_242_880),
@@ -1526,7 +1540,7 @@ app.post('/api/documents/validate', (req: Request, res: Response) => {
     res.status(400).json({ error: 'Document record exceeds allowed bounds or has invalid fields.' });
     return;
   }
-  const subject = getSubjectById(parsed.data.subjectId);
+  const subject = resolveSubjectMeta(parsed.data.subjectId, parsed.data.subjectName);
   res.json({
     record: {
       ownerId: 'student-local',

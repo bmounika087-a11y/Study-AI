@@ -26,6 +26,7 @@ import {
   type AppLanguage,
   type DocumentAnalysisMode,
   type DocumentAnalysisResult,
+  type SubjectDefinition,
 } from '../shared/catalog';
 import { analyzeDocument, synthesizeVoice, validateDocumentRecord } from '../lib/api';
 import {
@@ -42,6 +43,7 @@ import type { NavSection } from './DashboardView';
 interface DocumentsViewProps {
   profile: StudentProfileDoc;
   language: AppLanguage;
+  subjects?: SubjectDefinition[];
   onSelectSubject: (subjectId: string) => Promise<void>;
   onContentCreated: () => void;
   onNavigate: (section: NavSection, topic?: string) => void;
@@ -132,11 +134,12 @@ function formatBytes(bytes: number): string {
 export function DocumentsView({
   profile,
   language,
+  subjects = SUBJECTS,
   onSelectSubject,
   onContentCreated,
   onNavigate,
 }: DocumentsViewProps) {
-  const subject = getSubjectById(profile.selectedSubjectId);
+  const subject = getSubjectById(profile.selectedSubjectId, subjects);
   const [uploaded, setUploaded] = useState<UploadedFileState | null>(null);
   const [question, setQuestion] = useState('');
   const [dragging, setDragging] = useState(false);
@@ -248,6 +251,7 @@ export function DocumentsView({
     try {
       const response = await analyzeDocument({
         subjectId: profile.selectedSubjectId,
+        subjectName: subject.name,
         fileName: uploaded.name,
         mimeType: uploaded.mimeType,
         fileBase64: uploaded.fileBase64,
@@ -258,10 +262,11 @@ export function DocumentsView({
       });
       setResult(response);
 
-      // Validate metadata through backend and save the sanitized record to Firestore history.
+      // Validate metadata through backend and save the sanitized record to local history.
       try {
         const { record } = await validateDocumentRecord({
           subjectId: subject.id,
+          subjectName: subject.name,
           fileName: uploaded.name,
           mimeType: uploaded.mimeType,
           sizeBytes: uploaded.sizeBytes,
@@ -279,6 +284,7 @@ export function DocumentsView({
           mode: record.mode,
           title: record.title,
           output: record.output,
+          phases: response.phases,
           language: record.language,
         });
         setHistory((prev) => [savedDoc, ...prev]);
@@ -333,7 +339,13 @@ export function DocumentsView({
       await audio.play();
     } catch (err) {
       setSpeaking(false);
-      setError(err instanceof Error ? err.message : 'Voice readout is unavailable right now.');
+      setError(
+        err instanceof DOMException && err.name === 'NotAllowedError'
+          ? 'Tap Listen again to allow audio playback in your browser.'
+          : err instanceof Error
+            ? err.message
+            : 'Voice readout is unavailable right now.',
+      );
     }
   };
 
@@ -429,7 +441,7 @@ export function DocumentsView({
             aria-label="Select subject for uploaded document"
             className="relative z-10 px-3.5 py-2.5 rounded-xl border border-white/30 bg-white/95 text-sm font-medium text-slate-900 shadow-sm focus:outline-none focus:ring-2 focus:ring-sky-300/60 cursor-pointer shrink-0"
           >
-            {SUBJECTS.map((s) => (
+            {subjects.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.name}
               </option>
@@ -809,6 +821,7 @@ export function DocumentsView({
                       mode: item.mode,
                       language: item.language,
                       output: item.output,
+                      phases: item.phases,
                     });
                   }}
                   className="text-left min-w-0 flex-1 cursor-pointer hover:text-indigo-700 transition-colors"

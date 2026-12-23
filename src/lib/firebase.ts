@@ -4,6 +4,7 @@ import type {
   DifficultyLevel,
   DocumentAnalysisMode,
   EducationLevel,
+  GeneratedRoadmapPhase,
   StudyPlanPriority,
   StudyPlanStatus,
   VisualDiagramNode,
@@ -310,6 +311,7 @@ export interface DocumentRecordDoc {
   mode: DocumentAnalysisMode;
   title: string;
   output: string;
+  phases?: GeneratedRoadmapPhase[];
   language: AppLanguage;
   createdAt: LocalTimestamp | null;
 }
@@ -1051,6 +1053,7 @@ export async function saveDocumentRecord(
     mode: DocumentAnalysisMode;
     title: string;
     output: string;
+    phases?: GeneratedRoadmapPhase[];
     language: AppLanguage;
   },
 ): Promise<DocumentRecordDoc> {
@@ -1067,6 +1070,9 @@ export async function saveDocumentRecord(
     mode: input.mode,
     title: clampString(input.title, 180),
     output: clampString(input.output, 24000),
+    ...(Array.isArray(input.phases) && input.phases.length > 0
+      ? { phases: input.phases.slice(0, 6) }
+      : {}),
     language: input.language,
     createdAtMs: now,
   };

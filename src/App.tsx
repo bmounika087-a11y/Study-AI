@@ -1087,6 +1087,9 @@ function StudyAIApp() {
                       totalStudyMinutes: prev.totalStudyMinutes + addedMinutes,
                     }))
                   }
+                  onUpdateDisplayName={async (displayName) => {
+                    await handleUpdateProfileDetails({ displayName });
+                  }}
                 />
               )}
 
@@ -1117,6 +1120,7 @@ function StudyAIApp() {
                 <TutorView
                   profile={profile}
                   language={language}
+                  subjects={allSubjects}
                   initialTopic={topicHint}
                   onSelectSubject={handleSelectSubject}
                 />
@@ -1126,6 +1130,7 @@ function StudyAIApp() {
                 <VisualLearningView
                   profile={profile}
                   language={language}
+                  subjects={allSubjects}
                   initialTopic={topicHint}
                   onSelectSubject={handleSelectSubject}
                 />
@@ -1160,6 +1165,7 @@ function StudyAIApp() {
                   plans={plans}
                   contentCount={contentCount}
                   language={language}
+                  subjects={allSubjects}
                   gamification={gamification}
                   onSelectSubject={(id) => void handleSelectSubject(id)}
                   onNavigate={handleNavigate}
@@ -1171,6 +1177,7 @@ function StudyAIApp() {
                   profile={profile}
                   attempts={attempts}
                   language={language}
+                  subjects={allSubjects}
                   initialTopic={topicHint}
                   onSelectSubject={handleSelectSubject}
                   onContentCreated={() => setContentCount((c) => c + 1)}
@@ -1181,6 +1188,7 @@ function StudyAIApp() {
                 <DocumentsView
                   profile={profile}
                   language={language}
+                  subjects={allSubjects}
                   onSelectSubject={handleSelectSubject}
                   onContentCreated={() => setContentCount((c) => c + 1)}
                   onNavigate={handleNavigate}
@@ -1191,6 +1199,7 @@ function StudyAIApp() {
                 <ContentStudioView
                   profile={profile}
                   language={language}
+                  subjects={allSubjects}
                   onSelectSubject={handleSelectSubject}
                   onContentCreated={() => setContentCount((c) => c + 1)}
                 />
@@ -1201,6 +1210,7 @@ function StudyAIApp() {
                   profile={profile}
                   attempts={attempts}
                   language={language}
+                  subjects={allSubjects}
                   onNavigate={handleNavigate}
                 />
               )}
@@ -1211,6 +1221,7 @@ function StudyAIApp() {
                   attempts={attempts}
                   plans={plans}
                   language={language}
+                  subjects={allSubjects}
                   progressSummary={progressSummary}
                   onAttemptDeleted={(id) =>
                     setAttempts((prev) => prev.filter((a) => a.id !== id))
@@ -1224,6 +1235,7 @@ function StudyAIApp() {
                 <VoiceAssistantView
                   profile={profile}
                   language={language}
+                  subjects={allSubjects}
                   onSelectSubject={handleSelectSubject}
                 />
               )}

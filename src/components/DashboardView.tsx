@@ -27,11 +27,13 @@ import {
   Flame,
   Layers,
   Pause,
+  Pencil,
   Play,
   RotateCcw,
   Target,
   TrendingUp,
   Trophy,
+  X,
   Zap,
 } from 'lucide-react';
 import {
@@ -96,6 +98,7 @@ interface DashboardViewProps {
   onOpenSubject?: (subjectId: string) => void;
   onSelectSubject: (subjectId: string) => void;
   onMinutesLogged: (addedMinutes: number) => void;
+  onUpdateDisplayName?: (displayName: string) => Promise<void>;
 }
 
 const TIMER_PRESETS = [
@@ -118,9 +121,36 @@ export function DashboardView({
   onOpenSubject,
   onSelectSubject,
   onMinutesLogged,
+  onUpdateDisplayName,
 }: DashboardViewProps) {
   const activeSubject: SubjectDefinition = getSubjectById(profile.selectedSubjectId, subjects);
   const [mascotFailed, setMascotFailed] = useState(false);
+  const isDefaultName =
+    !profile.displayName.trim() || profile.displayName.trim().toLowerCase() === 'student';
+  const [editingName, setEditingName] = useState(false);
+  const [nameDraft, setNameDraft] = useState(isDefaultName ? '' : profile.displayName);
+  const [savingName, setSavingName] = useState(false);
+
+  useEffect(() => {
+    setNameDraft(
+      !profile.displayName.trim() || profile.displayName.trim().toLowerCase() === 'student'
+        ? ''
+        : profile.displayName,
+    );
+  }, [profile.displayName]);
+
+  const handleSaveHeroName = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleaned = nameDraft.trim().slice(0, 60);
+    if (!cleaned || !onUpdateDisplayName || savingName) return;
+    setSavingName(true);
+    try {
+      await onUpdateDisplayName(cleaned);
+      setEditingName(false);
+    } finally {
+      setSavingName(false);
+    }
+  };
 
   // Focus Study Timer state
   const [presetMinutes, setPresetMinutes] = useState<number>(25);
@@ -572,10 +602,61 @@ export function DashboardView({
               </div>
             </div>
 
-            <div className="space-y-1.5">
-              <h1 className="font-display text-3xl sm:text-4xl font-extrabold tracking-tight leading-tight text-white [text-wrap:balance]">
-                Welcome back, {firstName}! 👋
-              </h1>
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <h1 className="font-display text-3xl sm:text-4xl font-extrabold tracking-tight leading-tight text-white [text-wrap:balance]">
+                  {isDefaultName ? 'Welcome back! 👋' : `Welcome back, ${firstName}! 👋`}
+                </h1>
+                {!isDefaultName && onUpdateDisplayName && !editingName && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setNameDraft(profile.displayName);
+                      setEditingName(true);
+                    }}
+                    aria-label="Change your name"
+                    title="Change your name"
+                    className="p-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-sky-100 hover:text-white transition-colors cursor-pointer"
+                  >
+                    <Pencil className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+
+              {(isDefaultName || editingName) && onUpdateDisplayName && (
+                <form
+                  onSubmit={(e) => void handleSaveHeroName(e)}
+                  className="flex flex-wrap items-center gap-2 pt-0.5 max-w-sm"
+                >
+                  <input
+                    type="text"
+                    value={nameDraft}
+                    onChange={(e) => setNameDraft(e.target.value)}
+                    maxLength={60}
+                    placeholder="Enter your name..."
+                    aria-label="Enter your name to personalize the dashboard"
+                    className="flex-1 min-w-[170px] px-3.5 py-1.5 rounded-xl bg-white/95 text-slate-900 placeholder:text-slate-400 text-sm font-medium border border-white/40 focus:outline-none focus:ring-2 focus:ring-sky-300"
+                  />
+                  <button
+                    type="submit"
+                    disabled={!nameDraft.trim() || savingName}
+                    className="px-3.5 py-1.5 rounded-xl bg-white text-indigo-900 hover:bg-sky-50 text-xs font-bold shadow-sm disabled:opacity-60 cursor-pointer whitespace-nowrap"
+                  >
+                    {savingName ? 'Saving...' : 'Save'}
+                  </button>
+                  {editingName && !isDefaultName && (
+                    <button
+                      type="button"
+                      onClick={() => setEditingName(false)}
+                      aria-label="Cancel name edit"
+                      className="p-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-white cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </form>
+              )}
+
               <p className="text-base sm:text-lg font-medium text-sky-100">
                 Ready to make today amazing?
               </p>

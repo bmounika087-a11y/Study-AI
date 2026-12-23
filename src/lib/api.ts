@@ -91,6 +91,7 @@ async function apiPost<T>(endpoint: string, body: unknown): Promise<T> {
 
 export async function askTutor(input: {
   subjectId: string;
+  subjectName?: string;
   topic?: string;
   learningGoal?: string;
   language?: AppLanguage;
@@ -132,6 +133,7 @@ export async function assessQuiz(input: {
 
 export async function fetchStudyRecommendations(input: {
   subjectId: string;
+  subjectName?: string;
   learningGoal?: string;
   language?: AppLanguage;
   attempts: Array<{
@@ -148,6 +150,7 @@ export async function fetchStudyRecommendations(input: {
 
 export async function generateVisualLesson(input: {
   subjectId: string;
+  subjectName?: string;
   topic: string;
   language: AppLanguage;
 }): Promise<GeneratedVisualLesson> {
@@ -156,6 +159,7 @@ export async function generateVisualLesson(input: {
 
 export async function generateStudyContent(input: {
   subjectId: string;
+  subjectName?: string;
   topic: string;
   contentType: ContentType;
   difficulty: DifficultyLevel;
@@ -166,6 +170,7 @@ export async function generateStudyContent(input: {
 
 export async function generateLearningRoadmap(input: {
   subjectId: string;
+  subjectName?: string;
   learningGoal?: string;
   language: AppLanguage;
   topicStats: Array<{
@@ -190,11 +195,13 @@ export async function synthesizeVoice(input: {
   voice?: 'Kore' | 'Puck' | 'Charon' | 'Fenrir' | 'Zephyr';
   language?: AppLanguage;
 }): Promise<{ audioBase64: string; mimeType: string }> {
-  return apiPost('/api/voice/speak', input);
+  const safeText = input.text.replace(/\s+/g, ' ').trim().slice(0, 1500);
+  return apiPost('/api/voice/speak', { ...input, text: safeText });
 }
 
 export async function generateFlashcards(input: {
   subjectId: string;
+  subjectName?: string;
   topic: string;
   count: number;
   language: AppLanguage;
@@ -205,6 +212,7 @@ export async function generateFlashcards(input: {
 
 export async function analyzeDocument(input: {
   subjectId: string;
+  subjectName?: string;
   fileName: string;
   mimeType: string;
   fileBase64?: string;
@@ -231,6 +239,7 @@ export async function fetchProgressSummary(input: {
 
 export async function validateDocumentRecord(input: {
   subjectId: string;
+  subjectName?: string;
   fileName: string;
   mimeType: string;
   sizeBytes: number;

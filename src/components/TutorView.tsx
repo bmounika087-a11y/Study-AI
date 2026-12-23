@@ -5,12 +5,14 @@ import {
   ArrowRight,
   Check,
   Copy,
+  ExternalLink,
   Loader2,
   Mic,
   MicOff,
   Send,
   Square,
   Trash2,
+  Upload,
   Volume2,
 } from 'lucide-react';
 import {
@@ -19,6 +21,7 @@ import {
   getSubjectById,
   sanitizeTutorHistory,
   type AppLanguage,
+  type SubjectDefinition,
   type TeachingStyle,
 } from '../shared/catalog';
 import {
@@ -29,11 +32,17 @@ import {
   type TutorMessageDoc,
 } from '../lib/firebase';
 import { askTutor, synthesizeVoice, transcribeVoice } from '../lib/api';
+import {
+  getMicrophoneErrorInfo,
+  normalizeAudioMimeType,
+  pickSupportedAudioMimeType,
+} from '../lib/audio';
 import { AssistantAvatar, type AssistantMood } from './AssistantAvatar';
 
 interface TutorViewProps {
   profile: StudentProfileDoc;
   language: AppLanguage;
+  subjects?: SubjectDefinition[];
   initialTopic?: string;
   onSelectSubject: (subjectId: string) => Promise<void>;
 }
@@ -54,10 +63,11 @@ function blobToBase64(blob: Blob): Promise<string> {
 export function TutorView({
   profile,
   language,
+  subjects = SUBJECTS,
   initialTopic,
   onSelectSubject,
 }: TutorViewProps) {
-  const subject = getSubjectById(profile.selectedSubjectId);
+  const subject = getSubjectById(profile.selectedSubjectId, subjects);
   const [topic, setTopic] = useState(initialTopic || subject.topics[0] || '');
   const [teachingStyle, setTeachingStyle] = useState<TeachingStyle>('step_by_step');
   const [messages, setMessages] = useState<TutorMessageDoc[]>([]);
@@ -70,9 +80,14 @@ export function TutorView({
   const [transcribing, setTranscribing] = useState(false);
   const [clearing, setClearing] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [micPermissionBlocked, setMicPermissionBlocked] = useState(false);
+  const [suggestOpenNewTab, setSuggestOpenNewTab] = useState(false);
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const activeStreamRef = useRef<MediaStream | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const isMountedRef = useRef(true);
   const chunksRef = useRef<Blob[]>([]);
   const endRef = useRef<HTMLDivElement | null>(null);
 
@@ -104,10 +119,17 @@ export function TutorView({
   }, [messages, sending]);
 
   useEffect(() => {
+    isMountedRef.current = true;
     return () => {
+      isMountedRef.current = false;
       audioRef.current?.pause();
       if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+        mediaRecorderRef.current.onstop = null;
         mediaRecorderRef.current.stop();
+      }
+      if (activeStreamRef.current) {
+        activeStreamRef.current.getTracks().forEach((track) => track.stop());
+        activeStreamRef.current = null;
       }
     };
   }, []);
@@ -159,6 +181,7 @@ export function TutorView({
     try {
       const { reply } = await askTutor({
         subjectId: profile.selectedSubjectId,
+        subjectName: subject.name,
         topic: topic.trim() || undefined,
         learningGoal: profile.learningGoal,
         language,
@@ -230,8 +253,63 @@ export function TutorView({
       await audio.play();
     } catch (err) {
       setSpeakingId(null);
-      setError(err instanceof Error ? err.message : 'Voice playback unavailable.');
+      const msgText = err instanceof Error ? err.message : '';
+      setError(
+        msgText.includes('play()') || (err instanceof DOMException && err.name === 'NotAllowedError')
+          ? 'Tap Listen again to allow audio playback in your browser.'
+          : msgText || 'Voice playback unavailable.',
+      );
     }
+  };
+
+  const transcribeAudioBlob = async (blob: Blob, rawMime: string, fileName = '') => {
+    if (blob.size < 200) {
+      if (isMountedRef.current) {
+        setError('No clear audio was captured. Try speaking a little longer and tap stop again.');
+      }
+      return;
+    }
+    if (blob.size > 5_500_000) {
+      if (isMountedRef.current) {
+        setError('Audio clip is too large (max ~5 MB). Please record or upload a shorter clip.');
+      }
+      return;
+    }
+
+    setTranscribing(true);
+    setError(null);
+    try {
+      const base64 = await blobToBase64(blob);
+      const mimeType = normalizeAudioMimeType(rawMime, fileName);
+      const { transcript } = await transcribeVoice({
+        audioBase64: base64,
+        mimeType,
+        language,
+      });
+      if (!isMountedRef.current) return;
+      if (transcript) {
+        setPrompt((prev) => (prev ? `${prev} ${transcript}` : transcript));
+        setMicPermissionBlocked(false);
+        setSuggestOpenNewTab(false);
+      } else {
+        setError('Could not hear speech clearly in the audio. Please try again.');
+      }
+    } catch (err) {
+      if (isMountedRef.current) {
+        setError(err instanceof Error ? err.message : 'Could not transcribe voice input.');
+      }
+    } finally {
+      if (isMountedRef.current) {
+        setTranscribing(false);
+      }
+    }
+  };
+
+  const handleAudioFileUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    await transcribeAudioBlob(file, file.type, file.name);
   };
 
   const toggleRecording = async () => {
@@ -242,9 +320,36 @@ export function TutorView({
     }
 
     setError(null);
+    setMicPermissionBlocked(false);
+    setSuggestOpenNewTab(false);
+
+    if (
+      typeof navigator === 'undefined' ||
+      !navigator.mediaDevices?.getUserMedia ||
+      typeof MediaRecorder === 'undefined'
+    ) {
+      const info = getMicrophoneErrorInfo(new Error('unsupported'));
+      setError(info.message);
+      setMicPermissionBlocked(info.isPermissionDenied);
+      setSuggestOpenNewTab(info.suggestNewTab);
+      return;
+    }
+
+    let stream: MediaStream | null = null;
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const recorder = new MediaRecorder(stream);
+      // Invoke getUserMedia directly inside the click gesture (no prior await)
+      // so browsers preserve user activation and always prompt/re-check live permissions.
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (!isMountedRef.current) {
+        stream.getTracks().forEach((track) => track.stop());
+        return;
+      }
+
+      activeStreamRef.current = stream;
+      const preferredMime = pickSupportedAudioMimeType();
+      const recorder = preferredMime
+        ? new MediaRecorder(stream, { mimeType: preferredMime })
+        : new MediaRecorder(stream);
       chunksRef.current = [];
       mediaRecorderRef.current = recorder;
 
@@ -252,33 +357,41 @@ export function TutorView({
         if (event.data.size > 0) chunksRef.current.push(event.data);
       };
 
-      recorder.onstop = async () => {
-        stream.getTracks().forEach((track) => track.stop());
-        const blob = new Blob(chunksRef.current, { type: recorder.mimeType || 'audio/webm' });
-        if (blob.size < 200) return;
-
-        setTranscribing(true);
-        try {
-          const base64 = await blobToBase64(blob);
-          const { transcript } = await transcribeVoice({
-            audioBase64: base64,
-            mimeType: blob.type || 'audio/webm',
-            language,
-          });
-          if (transcript) {
-            setPrompt((prev) => (prev ? `${prev} ${transcript}` : transcript));
-          }
-        } catch (err) {
-          setError(err instanceof Error ? err.message : 'Could not transcribe voice input.');
-        } finally {
-          setTranscribing(false);
+      recorder.onerror = () => {
+        if (activeStreamRef.current) {
+          activeStreamRef.current.getTracks().forEach((track) => track.stop());
+          activeStreamRef.current = null;
         }
+        if (isMountedRef.current) {
+          setRecording(false);
+          setError('Microphone recording encountered an error. Please retry or upload an audio clip.');
+          setMicPermissionBlocked(true);
+        }
+      };
+
+      const activeStream = stream;
+      recorder.onstop = async () => {
+        activeStream.getTracks().forEach((track) => track.stop());
+        if (activeStreamRef.current === activeStream) {
+          activeStreamRef.current = null;
+        }
+        const recordedMime = recorder.mimeType || preferredMime || 'audio/webm';
+        const blob = new Blob(chunksRef.current, { type: recordedMime });
+        await transcribeAudioBlob(blob, blob.type || recordedMime);
       };
 
       recorder.start();
       setRecording(true);
-    } catch {
-      setError('Microphone permission was denied. You can still type your question below.');
+    } catch (err) {
+      if (stream) {
+        stream.getTracks().forEach((track) => track.stop());
+      }
+      activeStreamRef.current = null;
+      if (!isMountedRef.current) return;
+      const info = getMicrophoneErrorInfo(err);
+      setError(info.message);
+      setMicPermissionBlocked(info.isPermissionDenied);
+      setSuggestOpenNewTab(info.suggestNewTab);
     }
   };
 
@@ -365,7 +478,7 @@ export function TutorView({
             aria-label="Tutor subject"
             className="px-3 py-1.5 rounded-xl border border-white/25 bg-white/95 text-xs font-semibold text-slate-800 cursor-pointer focus:outline-none focus:ring-2 focus:ring-sky-300"
           >
-            {SUBJECTS.map((s) => (
+            {subjects.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.name}
               </option>
@@ -551,11 +664,53 @@ export function TutorView({
       {error && (
         <div
           role="alert"
-          className="mx-5 mb-3 px-4 py-2.5 rounded-xl bg-rose-50 border border-rose-200 text-xs font-medium text-rose-700"
+          className="mx-5 mb-3 px-4 py-2.5 rounded-xl bg-rose-50 border border-rose-200 text-xs font-medium text-rose-700 flex flex-wrap items-center justify-between gap-2"
         >
-          {error}
+          <span className="flex-1 min-w-[220px]">{error}</span>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {suggestOpenNewTab && typeof window !== 'undefined' && (
+              <a
+                href={window.location.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="px-3 py-1 rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 font-semibold inline-flex items-center gap-1 whitespace-nowrap"
+              >
+                <ExternalLink className="w-3 h-3" />
+                Open in New Tab
+              </a>
+            )}
+            {micPermissionBlocked && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => void toggleRecording()}
+                  className="px-3 py-1 rounded-lg bg-white border border-rose-200 text-rose-700 hover:bg-rose-100 font-semibold cursor-pointer whitespace-nowrap"
+                >
+                  Retry Mic
+                </button>
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={transcribing || sending}
+                  className="px-3 py-1 rounded-lg bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 font-semibold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap disabled:opacity-50"
+                >
+                  <Upload className="w-3 h-3" />
+                  Upload Audio
+                </button>
+              </>
+            )}
+          </div>
         </div>
       )}
+
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="audio/*"
+        onChange={(e) => void handleAudioFileUpload(e)}
+        className="hidden"
+        aria-hidden="true"
+      />
 
       {/* Composer */}
       <form
