@@ -168,16 +168,16 @@ export function VisualLearningView({
 
   return (
     <div className="space-y-6">
-      <div className="bg-white/90 backdrop-blur-md border border-cyan-100/90 shadow-sm shadow-cyan-950/5 rounded-2xl overflow-hidden">
+      <div className="study-glass-card rounded-3xl overflow-hidden">
         <div className="study-hero-visual px-6 py-6 sm:px-8 sm:py-7 text-white relative overflow-hidden">
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute -top-12 -right-12 w-48 h-48 rounded-full bg-cyan-200/20 blur-2xl"
+            className="pointer-events-none absolute -top-12 -right-12 w-56 h-56 rounded-full bg-sky-300/25 blur-3xl"
           />
-          <p className="relative z-10 text-xs font-semibold text-cyan-100 mb-1">
+          <p className="relative z-10 text-xs font-semibold text-sky-200 mb-1">
             Interactive Diagram Studio
           </p>
-          <h1 className="relative z-10 font-display text-2xl sm:text-3xl font-bold text-white tracking-tight">
+          <h1 className="relative z-10 font-display text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
             Visual AI Learning Lab
           </h1>
           <p className="relative z-10 text-sm text-sky-50/95 mt-1.5 max-w-2xl leading-relaxed">
@@ -256,7 +256,7 @@ export function VisualLearningView({
           className="space-y-6"
         >
           {/* Interactive Flow Diagram Stage */}
-          <div className="bg-white/90 backdrop-blur-md border border-indigo-100/80 shadow-sm shadow-indigo-950/5 rounded-2xl p-6 sm:p-8 space-y-6">
+          <div className="study-glass-card rounded-3xl p-6 sm:p-8 space-y-6">
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div>
                 <p className="text-xs font-semibold text-indigo-600">
@@ -402,12 +402,15 @@ export function VisualLearningView({
         </motion.div>
       ) : (
         !loadingSaved && (
-          <div className="bg-white border border-dashed border-slate-300 rounded-2xl p-10 text-center space-y-2">
-            <h2 className="font-display text-lg font-bold text-slate-900">
+          <div className="study-glass-card rounded-3xl p-10 sm:p-12 text-center space-y-3">
+            <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-sky-50 to-indigo-50 border border-sky-100 text-sky-600 flex items-center justify-center mx-auto">
+              <Eye className="w-7 h-7" />
+            </div>
+            <h2 className="font-display text-xl font-bold text-slate-900">
               No visual lessons generated yet
             </h2>
-            <p className="text-sm text-slate-500 max-w-md mx-auto">
-              Enter any tricky lesson above to build an interactive concept diagram with analogies and examples.
+            <p className="text-sm text-slate-600 max-w-md mx-auto leading-relaxed">
+              Enter any tricky topic above to build an interactive concept diagram with analogies, worked examples, and voice narration.
             </p>
           </div>
         )
@@ -415,7 +418,7 @@ export function VisualLearningView({
 
       {/* Saved Visual Library */}
       {savedLessons.length > 0 && (
-        <section className="bg-white/90 backdrop-blur-md border border-indigo-100/80 shadow-sm shadow-indigo-950/5 rounded-2xl p-6 space-y-4">
+        <section className="study-glass-card rounded-3xl p-6 space-y-4">
           <div className="flex items-center justify-between">
             <h2 className="font-display text-lg font-bold text-slate-900">
               Saved visual lessons
@@ -426,7 +429,7 @@ export function VisualLearningView({
             {savedLessons.map((lesson) => (
               <div
                 key={lesson.id}
-                className="border border-slate-200 rounded-xl p-4 flex flex-col justify-between gap-3 hover:border-indigo-300 transition-colors"
+                className="border border-indigo-100 bg-white/90 rounded-2xl p-4 flex flex-col justify-between gap-3 study-card-hover"
               >
                 <div>
                   <p className="text-[11px] text-slate-500">

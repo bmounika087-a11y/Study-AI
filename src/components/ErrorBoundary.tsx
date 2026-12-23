@@ -13,10 +13,7 @@ export class ErrorBoundary extends React.Component<{ children: React.ReactNode }
   }
 
   static getDerivedStateFromError(error: Error): State {
-    let readable = error.message || 'An unexpected error occurred.';
-    if (readable.startsWith('{') && readable.includes('operationType')) {
-      readable = 'A database permission or sync error occurred. Please reload and try again.';
-    }
+    const readable = error.message || 'An unexpected error occurred. Please reload StudyAI.';
     return { hasError: true, message: readable };
   }
 

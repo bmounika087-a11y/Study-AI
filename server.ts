@@ -1,17 +1,13 @@
 import 'dotenv/config';
 import express, { Request, Response, NextFunction } from 'express';
-import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { GoogleGenAI } from '@google/genai';
-import { initializeApp, getApps, getApp } from 'firebase-admin/app';
-import { getAuth, DecodedIdToken } from 'firebase-admin/auth';
 import { z } from 'zod';
 import {
   MAX_TUTOR_HISTORY_CONTENT_LENGTH,
   MAX_TUTOR_HISTORY_MESSAGES,
   SUBJECTS,
-  TEACHER_BOOTSTRAP_EMAIL,
   computeTopicMastery,
   getSubjectById,
   sanitizeTutorHistory,
@@ -20,22 +16,6 @@ import {
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-
-const firebaseConfigPath = path.join(__dirname, 'firebase-applet-config.json');
-if (!fs.existsSync(firebaseConfigPath)) {
-  throw new Error('firebase-applet-config.json is missing. Provision Firebase before starting the server.');
-}
-const firebaseConfig = JSON.parse(fs.readFileSync(firebaseConfigPath, 'utf-8')) as {
-  projectId?: string;
-};
-if (!firebaseConfig.projectId) {
-  throw new Error('firebase-applet-config.json is missing projectId.');
-}
-
-const adminApp = getApps().length
-  ? getApp()
-  : initializeApp({ projectId: firebaseConfig.projectId });
-const adminAuth = getAuth(adminApp);
 
 const TEXT_MODEL = 'gemini-3.5-flash-lite';
 
@@ -58,6 +38,8 @@ const audioAi = new GoogleGenAI({
 
 const app = express();
 app.disable('x-powered-by');
+// Respect reverse-proxy headers (e.g., Cloud Run / Nginx) so rate limiting is per visitor IP, not shared across all students.
+app.set('trust proxy', 1);
 app.use(express.json({ limit: '10mb' }));
 
 app.use((req: Request, res: Response, next: NextFunction) => {
@@ -69,8 +51,21 @@ app.use((req: Request, res: Response, next: NextFunction) => {
   next();
 });
 
-// Lightweight in-memory rate limiter for /api routes (60 req/min per IP)
+// Lightweight in-memory rate limiter for /api routes (60 req/min per visitor IP)
 const apiHits = new Map<string, { count: number; resetAt: number }>();
+const RATE_LIMIT_WINDOW_MS = 60_000;
+const RATE_LIMIT_MAX_REQUESTS = 60;
+const RATE_LIMIT_MAX_ENTRIES = 10_000;
+
+setInterval(() => {
+  const now = Date.now();
+  for (const [ip, entry] of apiHits.entries()) {
+    if (now > entry.resetAt) {
+      apiHits.delete(ip);
+    }
+  }
+}, 5 * 60_000).unref();
+
 function rateLimitApi(req: Request, res: Response, next: NextFunction) {
   if (req.path === '/health' || req.path === '/subjects') {
     next();
@@ -80,11 +75,19 @@ function rateLimitApi(req: Request, res: Response, next: NextFunction) {
   const now = Date.now();
   const entry = apiHits.get(key);
   if (!entry || now > entry.resetAt) {
-    apiHits.set(key, { count: 1, resetAt: now + 60_000 });
+    if (apiHits.size >= RATE_LIMIT_MAX_ENTRIES) {
+      for (const [ip, existing] of apiHits.entries()) {
+        if (now > existing.resetAt) apiHits.delete(ip);
+      }
+      if (apiHits.size >= RATE_LIMIT_MAX_ENTRIES) {
+        apiHits.clear();
+      }
+    }
+    apiHits.set(key, { count: 1, resetAt: now + RATE_LIMIT_WINDOW_MS });
     next();
     return;
   }
-  if (entry.count >= 60) {
+  if (entry.count >= RATE_LIMIT_MAX_REQUESTS) {
     res.status(429).json({ error: 'Too many requests. Please slow down and try again in a minute.' });
     return;
   }
@@ -92,10 +95,6 @@ function rateLimitApi(req: Request, res: Response, next: NextFunction) {
   next();
 }
 app.use('/api', rateLimitApi);
-
-interface AuthenticatedRequest extends Request {
-  user?: DecodedIdToken;
-}
 
 const validSubjectIds = new Set(SUBJECTS.map((s) => s.id));
 const languageSchema = z.enum(['en', 'te', 'hi', 'ta']).optional().default('en');
@@ -111,28 +110,6 @@ function languageDirective(lang: AppLanguage): string {
     return 'Respond clearly in natural Tamil (தமிழ் script). Keep standard mathematical symbols, formulas, and key technical English terms in parentheses where helpful for B.Tech clarity.';
   }
   return 'Respond clearly in crisp, accessible English.';
-}
-
-async function requireAuth(req: AuthenticatedRequest, res: Response, next: NextFunction) {
-  const header = req.headers.authorization;
-  if (!header || !header.startsWith('Bearer ')) {
-    res.status(401).json({ error: 'Please sign in to use StudyAI features.' });
-    return;
-  }
-
-  const token = header.slice('Bearer '.length).trim();
-  if (!token) {
-    res.status(401).json({ error: 'Missing authentication token.' });
-    return;
-  }
-
-  try {
-    const decoded = await adminAuth.verifyIdToken(token);
-    req.user = decoded;
-    next();
-  } catch {
-    res.status(401).json({ error: 'Your session expired. Please sign in again.' });
-  }
 }
 
 function handleGeminiError(error: unknown, res: Response, fallbackMessage: string) {
@@ -166,15 +143,10 @@ function safeJsonParse<T>(raw: string | undefined, fallbackError: string): T {
   return JSON.parse(cleaned) as T;
 }
 
-function isVerifiedTeacherToken(user: DecodedIdToken): boolean {
-  return user.email_verified === true && user.email === TEACHER_BOOTSTRAP_EMAIL;
-}
-
 app.get('/api/health', (_req: Request, res: Response) => {
   res.json({
     ok: true,
     service: 'StudyAI',
-    authConfigured: Boolean(firebaseConfig.projectId),
     aiConfigured: Boolean(process.env.GEMINI_API_KEY),
   });
 });
@@ -191,82 +163,7 @@ app.get('/api/subjects', (_req: Request, res: Response) => {
   });
 });
 
-// 0. Student Authentication & Registration Verification Endpoints
-// Credentials are managed securely by Firebase Authentication (Google Sign-In).
-app.get('/api/auth/me', requireAuth, (req: AuthenticatedRequest, res: Response) => {
-  const user = req.user!;
-  const isTeacher = isVerifiedTeacherToken(user);
-  res.json({
-    uid: user.uid,
-    email: user.email || '',
-    emailVerified: Boolean(user.email_verified),
-    displayName: (user.name as string | undefined) || 'Student',
-    isTeacher,
-    role: isTeacher ? 'teacher' : 'student',
-  });
-});
-
-const registerSchema = z.object({
-  displayName: z.string().trim().min(1).max(100).optional(),
-  selectedSubjectId: z
-    .string()
-    .min(1)
-    .max(64)
-    .refine((id) => validSubjectIds.has(id), 'Invalid subject')
-    .optional(),
-  learningGoal: z.string().trim().max(160).optional(),
-  preferredLanguage: languageSchema,
-});
-
-app.post('/api/auth/register', requireAuth, (req: AuthenticatedRequest, res: Response) => {
-  const parsed = registerSchema.safeParse(req.body ?? {});
-  if (!parsed.success) {
-    res.status(400).json({ error: 'Invalid student registration details.' });
-    return;
-  }
-  const user = req.user!;
-  if (!user.email_verified) {
-    res.status(403).json({ error: 'Please verify your email address before registering.' });
-    return;
-  }
-  const isTeacher = isVerifiedTeacherToken(user);
-  const fallbackName = ((user.name as string | undefined) || 'Student').trim().slice(0, 100);
-  res.status(201).json({
-    registered: true,
-    profileTemplate: {
-      uid: user.uid,
-      displayName: parsed.data.displayName || fallbackName,
-      email: (user.email || '').slice(0, 200),
-      selectedSubjectId: parsed.data.selectedSubjectId || 'mathematics',
-      learningGoal:
-        parsed.data.learningGoal || 'Build strong conceptual mastery through daily practice.',
-      preferredLanguage: parsed.data.preferredLanguage,
-      streakDays: 1,
-      totalStudyMinutes: 0,
-    },
-    role: isTeacher ? 'teacher' : 'student',
-    isTeacher,
-  });
-});
-
-app.post('/api/auth/login', requireAuth, (req: AuthenticatedRequest, res: Response) => {
-  const user = req.user!;
-  const isTeacher = isVerifiedTeacherToken(user);
-  res.json({
-    authenticated: true,
-    user: {
-      uid: user.uid,
-      email: user.email || '',
-      emailVerified: Boolean(user.email_verified),
-      displayName: ((user.name as string | undefined) || 'Student').trim().slice(0, 100),
-      role: isTeacher ? 'teacher' : 'student',
-      isTeacher,
-    },
-    verifiedAt: new Date().toISOString(),
-  });
-});
-
-// 0b. Deterministic Student Progress & Assessment Summary Endpoint
+// 0. Deterministic Student Progress & Assessment Summary Endpoint
 const progressSummarySchema = z.object({
   attempts: z
     .array(
@@ -282,7 +179,7 @@ const progressSummarySchema = z.object({
   completedPlans: z.number().int().min(0).max(200).optional().default(0),
 });
 
-app.post('/api/progress/summary', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+app.post('/api/progress/summary', (req: Request, res: Response) => {
   const parsed = progressSummarySchema.safeParse(req.body ?? {});
   if (!parsed.success) {
     res.status(400).json({ error: 'Invalid progress summary payload.' });
@@ -357,7 +254,7 @@ const tutorRequestSchema = z.object({
     ),
 });
 
-app.post('/api/tutor', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+app.post('/api/tutor', async (req: Request, res: Response) => {
   const parsed = tutorRequestSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: 'Please enter a valid question for the assistant.' });
@@ -428,7 +325,7 @@ const quizGenerateSchema = z.object({
   practiceMode: z.enum(['standard', 'weak_topic_boost']).optional().default('standard'),
 });
 
-app.post('/api/quiz/generate', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+app.post('/api/quiz/generate', async (req: Request, res: Response) => {
   const parsed = quizGenerateSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: 'Invalid quiz settings. Choose 3–10 questions and a valid topic.' });
@@ -552,7 +449,7 @@ const quizAssessSchema = z.object({
   selectedAnswers: z.array(z.number().int().min(-1).max(3)).min(1).max(20),
 });
 
-app.post('/api/quiz/assess', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+app.post('/api/quiz/assess', async (req: Request, res: Response) => {
   const parsed = quizAssessSchema.safeParse(req.body);
   if (!parsed.success || parsed.data.questions.length !== parsed.data.selectedAnswers.length) {
     res.status(400).json({ error: 'Invalid quiz submission payload.' });
@@ -669,7 +566,7 @@ const recommendationsSchema = z.object({
     .max(25),
 });
 
-app.post('/api/recommendations', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+app.post('/api/recommendations', async (req: Request, res: Response) => {
   const parsed = recommendationsSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: 'Invalid study analysis request.' });
@@ -772,7 +669,7 @@ const visualLessonSchema = z.object({
   language: languageSchema,
 });
 
-app.post('/api/visual-lesson', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+app.post('/api/visual-lesson', async (req: Request, res: Response) => {
   const parsed = visualLessonSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: 'Please enter a valid topic to visualize.' });
@@ -894,7 +791,7 @@ const contentGenerateSchema = z.object({
   language: languageSchema,
 });
 
-app.post('/api/content/generate', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+app.post('/api/content/generate', async (req: Request, res: Response) => {
   const parsed = contentGenerateSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: 'Please select a valid subject, topic, and format.' });
@@ -979,7 +876,7 @@ const roadmapGenerateSchema = z.object({
     .max(20),
 });
 
-app.post('/api/roadmap/generate', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+app.post('/api/roadmap/generate', async (req: Request, res: Response) => {
   const parsed = roadmapGenerateSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: 'Invalid roadmap request.' });
@@ -1098,7 +995,7 @@ const transcribeSchema = z.object({
   language: languageSchema,
 });
 
-app.post('/api/voice/transcribe', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+app.post('/api/voice/transcribe', async (req: Request, res: Response) => {
   const parsed = transcribeSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: 'Invalid audio recording payload.' });
@@ -1151,7 +1048,7 @@ const speakSchema = z.object({
   language: languageSchema,
 });
 
-app.post('/api/voice/speak', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+app.post('/api/voice/speak', async (req: Request, res: Response) => {
   const parsed = speakSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: 'Please provide text to read aloud.' });
@@ -1230,7 +1127,7 @@ const flashcardsSchema = z.object({
   mode: z.enum(['standard', 'weak_topic']).optional().default('standard'),
 });
 
-app.post('/api/flashcards', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+app.post('/api/flashcards', async (req: Request, res: Response) => {
   const parsed = flashcardsSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: 'Invalid flashcard settings. Choose 4–12 cards and a valid topic.' });
@@ -1332,7 +1229,7 @@ const documentAnalyzeSchema = z.object({
   language: languageSchema,
 });
 
-app.post('/api/documents/analyze', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+app.post('/api/documents/analyze', async (req: Request, res: Response) => {
   const parsed = documentAnalyzeSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: 'Please upload a valid PDF, image, or text document (max 5 MB).' });
@@ -1523,7 +1420,7 @@ app.post('/api/documents/analyze', requireAuth, async (req: AuthenticatedRequest
   }
 });
 
-// 12. Document Storage Metadata Validator (matches Firestore DocumentRecord rules)
+// 12. Document Storage Metadata Validator
 const documentValidateSchema = z.object({
   subjectId: z.string().min(1).max(64).refine((id) => validSubjectIds.has(id), 'Invalid subject'),
   fileName: z.string().trim().min(1).max(160),
@@ -1535,17 +1432,16 @@ const documentValidateSchema = z.object({
   language: languageSchema,
 });
 
-app.post('/api/documents/validate', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+app.post('/api/documents/validate', (req: Request, res: Response) => {
   const parsed = documentValidateSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: 'Document record exceeds allowed bounds or has invalid fields.' });
     return;
   }
-  const user = req.user!;
   const subject = getSubjectById(parsed.data.subjectId);
   res.json({
     record: {
-      ownerId: user.uid,
+      ownerId: 'student-local',
       subjectId: subject.id,
       subjectName: subject.name,
       fileName: parsed.data.fileName,
@@ -1580,14 +1476,29 @@ app.use((err: Error & { status?: number; type?: string }, _req: Request, res: Re
   res.status(500).json({ error: 'Internal server error. Please try again.' });
 });
 
+app.get('/healthz', (_req: Request, res: Response) => {
+  res.status(200).json({ ok: true });
+});
+
 async function startServer() {
   const port = Number(process.env.PORT) || 3000;
   const isProd = process.env.NODE_ENV === 'production';
 
   if (isProd) {
     const distDir = path.join(__dirname, 'dist');
-    app.use(express.static(distDir));
+    app.use(
+      express.static(distDir, {
+        index: false,
+        maxAge: '7d',
+        setHeaders: (res, filePath) => {
+          if (filePath.endsWith('.html')) {
+            res.setHeader('Cache-Control', 'no-cache');
+          }
+        },
+      }),
+    );
     app.get('*', (_req: Request, res: Response) => {
+      res.setHeader('Cache-Control', 'no-cache');
       res.sendFile(path.join(distDir, 'index.html'));
     });
   } else {
@@ -1600,7 +1511,7 @@ async function startServer() {
   }
 
   app.listen(port, '0.0.0.0', () => {
-    console.log(`StudyAI server running on http://localhost:${port}`);
+    console.log(`StudyAI server listening on port ${port} (${isProd ? 'production' : 'development'})`);
   });
 }
 

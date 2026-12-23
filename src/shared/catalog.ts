@@ -4,11 +4,16 @@ export interface SubjectDefinition {
   shortName: string;
   description: string;
   topics: string[];
+  levelDescriptions?: Record<EducationLevel, string>;
+  levelTopics?: Record<EducationLevel, string[]>;
   imageUrl: string | null;
   gradientClass: string;
   accentColor: string;
   secondaryColor: string;
+  isCustom?: boolean;
 }
+
+export const EXCLUDED_HUB_SUBJECT_IDS = new Set(['science', 'history', 'literature']);
 
 export const SUBJECTS: SubjectDefinition[] = [
   {
@@ -17,6 +22,16 @@ export const SUBJECTS: SubjectDefinition[] = [
     shortName: 'Math',
     description: 'Build intuition across calculus, linear algebra, probability, and proof techniques.',
     topics: ['Calculus', 'Linear Algebra', 'Probability & Statistics', 'Differential Equations'],
+    levelDescriptions: {
+      school: 'Strengthen core arithmetic, algebra, geometry, and real-world problem solving.',
+      intermediate: 'Master trigonometry, coordinate geometry, calculus, and probability for board exams.',
+      college: 'Build intuition across calculus, linear algebra, probability, and differential equations.',
+    },
+    levelTopics: {
+      school: ['Number Systems & Integers', 'Linear Equations', 'Triangles & Geometry', 'Data Handling & Probability'],
+      intermediate: ['Matrices & Determinants', 'Trigonometry & Identities', 'Differential Calculus', 'Probability Distributions'],
+      college: ['Calculus', 'Linear Algebra', 'Probability & Statistics', 'Differential Equations'],
+    },
     imageUrl: '/src/assets/images/subject_math_visual_1797861920375.jpg',
     gradientClass: 'from-blue-600 to-indigo-700',
     accentColor: '#2563eb',
@@ -28,6 +43,16 @@ export const SUBJECTS: SubjectDefinition[] = [
     shortName: 'Science',
     description: 'Explore molecular structure, biological systems, chemical reactions, and thermodynamics.',
     topics: ['Organic Chemistry', 'Cell Biology', 'Thermodynamics', 'Molecular Genetics'],
+    levelDescriptions: {
+      school: 'Discover matter, living cells, chemical reactions, and everyday energy transformations.',
+      intermediate: 'Explore chemical bonding, human physiology, genetics, and thermodynamics.',
+      college: 'Master organic synthesis, cellular systems, thermodynamics, and molecular genetics.',
+    },
+    levelTopics: {
+      school: ['Matter & Atomic Structure', 'Life Processes & Cells', 'Chemical Reactions', 'Light & Energy'],
+      intermediate: ['Chemical Bonding', 'Organic Chemistry Basics', 'Human Physiology', 'Genetics & Heredity'],
+      college: ['Organic Chemistry', 'Cell Biology', 'Thermodynamics', 'Molecular Genetics'],
+    },
     imageUrl: '/src/assets/images/subject_science_visual_1797861920919.jpg',
     gradientClass: 'from-indigo-600 to-violet-700',
     accentColor: '#4f46e5',
@@ -39,6 +64,16 @@ export const SUBJECTS: SubjectDefinition[] = [
     shortName: 'CS',
     description: 'Master algorithms, data structures, machine learning foundations, and system design.',
     topics: ['Algorithms & Complexity', 'Data Structures', 'Machine Learning', 'Database Systems'],
+    levelDescriptions: {
+      school: 'Learn logical thinking, programming basics, web fundamentals, and digital safety.',
+      intermediate: 'Build skills in Python, flowcharts, arrays, SQL databases, and Boolean logic.',
+      college: 'Master algorithms, data structures, machine learning foundations, and database systems.',
+    },
+    levelTopics: {
+      school: ['Computational Thinking', 'Programming Basics', 'Internet & Digital Safety', 'Intro to Web Pages'],
+      intermediate: ['Python Fundamentals', 'Arrays & Sorting', 'SQL & Databases', 'Boolean Logic & Networks'],
+      college: ['Algorithms & Complexity', 'Data Structures', 'Machine Learning', 'Database Systems'],
+    },
     imageUrl: '/src/assets/images/subject_cs_visual_1797861920328.jpg',
     gradientClass: 'from-blue-700 to-purple-700',
     accentColor: '#1d4ed8',
@@ -50,7 +85,17 @@ export const SUBJECTS: SubjectDefinition[] = [
     shortName: 'Physics',
     description: 'Connect equations to reality through mechanics, electromagnetism, optics, and waves.',
     topics: ['Classical Mechanics', 'Electromagnetism', 'Waves & Optics', 'Quantum Basics'],
-    imageUrl: null,
+    levelDescriptions: {
+      school: 'Understand motion, forces, simple machines, electricity, and sound with clear visuals.',
+      intermediate: 'Tackle kinematics, laws of motion, electrostatics, ray optics, and modern physics.',
+      college: 'Connect equations to reality through mechanics, electromagnetism, optics, and quantum basics.',
+    },
+    levelTopics: {
+      school: ['Motion & Speed', 'Force & Friction', 'Electricity & Circuits', 'Sound & Reflection'],
+      intermediate: ['Kinematics & Vectors', 'Electrostatics & Magnetism', 'Ray & Wave Optics', 'Modern Physics'],
+      college: ['Classical Mechanics', 'Electromagnetism', 'Waves & Optics', 'Quantum Basics'],
+    },
+    imageUrl: '/src/assets/images/subject_physics_visual_1798007648457.jpg',
     gradientClass: 'from-sky-700 via-blue-700 to-indigo-800',
     accentColor: '#0284c7',
     secondaryColor: '#4338ca',
@@ -61,7 +106,17 @@ export const SUBJECTS: SubjectDefinition[] = [
     shortName: 'History',
     description: 'Analyze turning points, primary sources, economic shifts, and global civilizations.',
     topics: ['Scientific Revolution', 'Industrial Era', 'Modern Geopolitics', 'Renaissance Europe'],
-    imageUrl: null,
+    levelDescriptions: {
+      school: 'Journey through ancient civilizations, cultural heritage, and key independence movements.',
+      intermediate: 'Examine medieval trade, revolutions, world wars, and constitutional democracy.',
+      college: 'Analyze turning points, primary sources, economic shifts, and global civilizations.',
+    },
+    levelTopics: {
+      school: ['Ancient Civilizations', 'Medieval Kingdoms', 'Age of Exploration', 'Freedom Movements'],
+      intermediate: ['Industrial Revolution', 'Nationalism in Europe', 'World Wars Era', 'Contemporary World'],
+      college: ['Scientific Revolution', 'Industrial Era', 'Modern Geopolitics', 'Renaissance Europe'],
+    },
+    imageUrl: '/src/assets/images/subject_history_visual_1798007647249.jpg',
     gradientClass: 'from-indigo-800 via-purple-800 to-slate-900',
     accentColor: '#4338ca',
     secondaryColor: '#6d28d9',
@@ -72,7 +127,17 @@ export const SUBJECTS: SubjectDefinition[] = [
     shortName: 'Literature',
     description: 'Strengthen close reading, rhetorical analysis, thesis structure, and essay craft.',
     topics: ['Rhetorical Analysis', 'Literary Devices', 'Analytical Essays', 'World Classics'],
-    imageUrl: null,
+    levelDescriptions: {
+      school: 'Grow vocabulary, grammar confidence, reading comprehension, and creative storytelling.',
+      intermediate: 'Sharpen prose analysis, poetry appreciation, formal letters, and persuasive essays.',
+      college: 'Strengthen close reading, rhetorical analysis, thesis structure, and essay craft.',
+    },
+    levelTopics: {
+      school: ['Grammar Essentials', 'Reading Comprehension', 'Story Writing', 'Poetic Imagery'],
+      intermediate: ['Prose & Drama Analysis', 'Formal Writing Skills', 'Poetry & Themes', 'Argumentative Essays'],
+      college: ['Rhetorical Analysis', 'Literary Devices', 'Analytical Essays', 'World Classics'],
+    },
+    imageUrl: '/src/assets/images/subject_literature_visual_1798007645880.jpg',
     gradientClass: 'from-violet-700 via-purple-700 to-indigo-900',
     accentColor: '#7c3aed',
     secondaryColor: '#3730a3',
@@ -84,6 +149,218 @@ export const WELCOME_HERO_IMAGE_URL = '/src/assets/images/welcome_btech_ai_hero_
 export const WELCOME_AI_CARD_URL = '/src/assets/images/welcome_ai_assistant_card_1797956714048.jpg';
 export const QUIZ_TROPHY_IMAGE_URL = '/src/assets/images/quiz_trophy_achievement_1797956713068.jpg';
 export const APP_WALLPAPER_URL = '/src/assets/images/studyai_ambient_wallpaper_1797957143771.jpg';
+export const MASCOT_IMAGE_URL = '/src/assets/images/studyai_3d_mascot_1798003616065.jpg';
+export const MEMORY_GARDEN_IMAGE_URL = '/src/assets/images/memory_garden_bloom_1798003616830.jpg';
+export const LEARNING_UNIVERSE_IMAGE_URL = '/src/assets/images/learning_universe_banner_1798003617519.jpg';
+
+export type EducationLevel = 'school' | 'intermediate' | 'college';
+
+export const EDUCATION_LEVELS: ReadonlyArray<{
+  id: EducationLevel;
+  label: string;
+  shortLabel: string;
+  hint: string;
+  defaultCoursePlaceholder: string;
+}> = [
+  {
+    id: 'school',
+    label: 'School Student',
+    shortLabel: 'School',
+    hint: 'Classes 6 to 10 · Foundations & concept clarity',
+    defaultCoursePlaceholder: 'e.g., Class 10 · CBSE / State Board',
+  },
+  {
+    id: 'intermediate',
+    label: 'Intermediate / High School',
+    shortLabel: 'Intermediate',
+    hint: 'Classes 11 to 12 · Boards & entrance prep',
+    defaultCoursePlaceholder: 'e.g., MPC 2nd Year / Class 12 Science',
+  },
+  {
+    id: 'college',
+    label: 'College / University',
+    shortLabel: 'College',
+    hint: 'B.Tech, B.Sc, Degree & semester exams',
+    defaultCoursePlaceholder: 'e.g., B.Tech CSE · Year 2 Semester 3',
+  },
+];
+
+export const AVATAR_PRESETS: ReadonlyArray<{
+  id: string;
+  label: string;
+  emoji: string;
+  bgClass: string;
+}> = [
+  { id: 'mascot', label: 'Owl Guide', emoji: 'mascot', bgClass: 'from-sky-500 to-violet-600' },
+  { id: 'scholar', label: 'Scholar', emoji: '🎓', bgClass: 'from-blue-600 to-indigo-600' },
+  { id: 'rocket', label: 'Explorer', emoji: '🚀', bgClass: 'from-indigo-500 to-purple-600' },
+  { id: 'leaf', label: 'Grower', emoji: '🌿', bgClass: 'from-emerald-500 to-teal-600' },
+  { id: 'book', label: 'Reader', emoji: '📘', bgClass: 'from-sky-600 to-blue-700' },
+  { id: 'atom', label: 'Thinker', emoji: '⚛️', bgClass: 'from-violet-600 to-fuchsia-600' },
+];
+
+export function getTimeOfDayGreeting(hour: number = new Date().getHours()): {
+  salutation: string;
+  tagline: string;
+} {
+  if (hour >= 5 && hour < 12) {
+    return {
+      salutation: 'Good morning',
+      tagline: 'Fresh focus, clear goals — let us build momentum today.',
+    };
+  }
+  if (hour >= 12 && hour < 17) {
+    return {
+      salutation: 'Good afternoon',
+      tagline: 'Ready to turn curiosity into steady mastery?',
+    };
+  }
+  return {
+    salutation: 'Good evening',
+    tagline: 'A calm revision session now compounds into lasting recall.',
+  };
+}
+
+export interface GamificationStats {
+  xp: number;
+  level: number;
+  levelTitle: string;
+  xpIntoLevel: number;
+  xpForNextLevel: number;
+  levelProgressPercent: number;
+  gardenScore: number;
+  gardenStage: {
+    stage: number;
+    label: string;
+    description: string;
+    nextMilestone: string;
+    progressPercent: number;
+  };
+}
+
+export function computeGamificationStats(input: {
+  quizCount: number;
+  highScoreQuizCount: number;
+  completedPlans: number;
+  contentCount: number;
+  studyMinutes: number;
+  streakDays: number;
+  dailyChallengesDone: number;
+}): GamificationStats {
+  const xp =
+    input.quizCount * 50 +
+    input.highScoreQuizCount * 25 +
+    input.completedPlans * 40 +
+    input.contentCount * 30 +
+    input.studyMinutes * 2 +
+    input.dailyChallengesDone * 20;
+
+  const xpPerLevel = 200;
+  const level = Math.floor(xp / xpPerLevel) + 1;
+  const xpIntoLevel = xp % xpPerLevel;
+  const levelProgressPercent = Math.min(100, Math.round((xpIntoLevel / xpPerLevel) * 100));
+
+  const levelTitle =
+    level >= 10
+      ? 'Grand Scholar'
+      : level >= 7
+        ? 'Master Learner'
+        : level >= 5
+          ? 'Focused Builder'
+          : level >= 3
+            ? 'Rising Explorer'
+            : 'Curious Beginner';
+
+  const gardenScore =
+    input.quizCount * 2 +
+    input.completedPlans * 2 +
+    input.contentCount * 2 +
+    input.dailyChallengesDone +
+    Math.floor(input.studyMinutes / 15);
+
+  const stage =
+    gardenScore >= 24
+      ? 5
+      : gardenScore >= 16
+        ? 4
+        : gardenScore >= 9
+          ? 3
+          : gardenScore >= 3
+            ? 2
+            : 1;
+
+  const stages = [
+    {
+      stage: 1,
+      label: 'Seedbed',
+      description: 'Plant your first revision seeds by completing a quiz, flashcard sprint, or note.',
+      nextMilestone: 'Reach 3 garden points to sprout',
+      target: 3,
+      floor: 0,
+    },
+    {
+      stage: 2,
+      label: 'Young Sprouts',
+      description: 'Your early revision habits are taking root nicely across your subjects.',
+      nextMilestone: 'Reach 9 garden points to bud',
+      target: 9,
+      floor: 3,
+    },
+    {
+      stage: 3,
+      label: 'Budding Terrace',
+      description: 'Consistent recall is shaping steady growth — keep watering weak concepts.',
+      nextMilestone: 'Reach 16 garden points to bloom',
+      target: 16,
+      floor: 9,
+    },
+    {
+      stage: 4,
+      label: 'Blooming Garden',
+      description: 'Lavender and ocean-blue blossoms are flourishing from your real revision streak.',
+      nextMilestone: 'Reach 24 garden points for Full Sanctuary',
+      target: 24,
+      floor: 16,
+    },
+    {
+      stage: 5,
+      label: 'Full Sanctuary',
+      description: 'A thriving learning sanctuary built through real assessments, plans, and active recall.',
+      nextMilestone: 'Peak growth reached — keep tending your garden',
+      target: 24,
+      floor: 24,
+    },
+  ];
+
+  const currentStage = stages[stage - 1];
+  const progressPercent =
+    stage === 5
+      ? 100
+      : Math.min(
+          100,
+          Math.max(
+            0,
+            Math.round(((gardenScore - currentStage.floor) / (currentStage.target - currentStage.floor)) * 100),
+          ),
+        );
+
+  return {
+    xp,
+    level,
+    levelTitle,
+    xpIntoLevel,
+    xpForNextLevel: xpPerLevel,
+    levelProgressPercent,
+    gardenScore,
+    gardenStage: {
+      stage: currentStage.stage,
+      label: currentStage.label,
+      description: currentStage.description,
+      nextMilestone: currentStage.nextMilestone,
+      progressPercent,
+    },
+  };
+}
 
 export type AppLanguage = 'en' | 'te' | 'hi' | 'ta';
 
@@ -665,8 +942,6 @@ export type ContentType =
   | 'revision_sheet';
 export type MasteryBand = 'weak' | 'average' | 'strong';
 
-export const TEACHER_BOOTSTRAP_EMAIL = 'bmounika087@gmail.com';
-
 export interface QuizQuestion {
   id: string;
   prompt: string;
@@ -795,8 +1070,216 @@ export interface TopicMasteryRow {
   band: MasteryBand;
 }
 
-export function getSubjectById(subjectId: string): SubjectDefinition {
-  return SUBJECTS.find((s) => s.id === subjectId) ?? SUBJECTS[0];
+export function getSubjectById(
+  subjectId: string,
+  allSubjects: SubjectDefinition[] = SUBJECTS,
+): SubjectDefinition {
+  return (
+    allSubjects.find((s) => s.id === subjectId) ??
+    SUBJECTS.find((s) => s.id === subjectId) ??
+    allSubjects[0] ??
+    SUBJECTS[0]
+  );
+}
+
+export function getTopicsForSubjectLevel(
+  subject: SubjectDefinition,
+  level: EducationLevel = 'college',
+): string[] {
+  if (subject.levelTopics && subject.levelTopics[level]?.length) {
+    return subject.levelTopics[level];
+  }
+  return subject.topics;
+}
+
+export function getDescriptionForSubjectLevel(
+  subject: SubjectDefinition,
+  level: EducationLevel = 'college',
+): string {
+  if (subject.levelDescriptions && subject.levelDescriptions[level]) {
+    return subject.levelDescriptions[level];
+  }
+  return subject.description;
+}
+
+export interface CustomSubjectInput {
+  id: string;
+  name: string;
+  shortName?: string;
+  description?: string;
+  topics: string[];
+  accentColor?: string;
+}
+
+export function buildCustomSubjectDefinition(item: CustomSubjectInput): SubjectDefinition {
+  const accent = item.accentColor || '#4f46e5';
+  return {
+    id: item.id,
+    name: item.name,
+    shortName: (item.shortName || item.name).slice(0, 14),
+    description:
+      item.description?.trim() ||
+      `Custom learning path covering ${item.topics.slice(0, 3).join(', ')}.`,
+    topics: item.topics.length > 0 ? item.topics : ['Foundations', 'Core Concepts', 'Practice Review'],
+    imageUrl: null,
+    gradientClass: 'from-blue-600 via-indigo-600 to-violet-700',
+    accentColor: accent,
+    secondaryColor: '#7c3aed',
+    isCustom: true,
+  };
+}
+
+export interface SubjectMilestone {
+  id: string;
+  title: string;
+  desc: string;
+  unlocked: boolean;
+}
+
+export interface SubjectRealProgress {
+  topics: string[];
+  totalTopics: number;
+  completedCount: number;
+  completionPercent: number;
+  quizCount: number;
+  avgScore: number | null;
+  bestScore: number | null;
+  topicQuizMap: Record<string, { attempts: number; avgScore: number; bestScore: number }>;
+  recommendedTopic: string;
+  recommendedReason: string;
+  status: 'not_started' | 'in_progress' | 'needs_focus' | 'completed';
+  milestones: SubjectMilestone[];
+}
+
+export function computeSubjectRealProgress(params: {
+  subject: SubjectDefinition;
+  level: EducationLevel;
+  completedTopics: string[];
+  attempts: Array<{ subjectId: string; topic: string; scorePercent: number }>;
+}): SubjectRealProgress {
+  const { subject, level, completedTopics, attempts } = params;
+  const topics = getTopicsForSubjectLevel(subject, level);
+  const completedSet = new Set(completedTopics.map((t) => t.trim().toLowerCase()));
+  const completedCount = topics.filter((t) => completedSet.has(t.trim().toLowerCase())).length;
+  const totalTopics = topics.length;
+  const completionPercent =
+    totalTopics > 0 ? Math.round((completedCount / totalTopics) * 100) : 0;
+
+  const subjectAttempts = attempts.filter((a) => a.subjectId === subject.id);
+  const quizCount = subjectAttempts.length;
+  const avgScore =
+    quizCount > 0
+      ? Math.round(subjectAttempts.reduce((sum, a) => sum + a.scorePercent, 0) / quizCount)
+      : null;
+  const bestScore =
+    quizCount > 0 ? Math.max(...subjectAttempts.map((a) => a.scorePercent)) : null;
+
+  const topicQuizMap: Record<string, { attempts: number; avgScore: number; bestScore: number }> = {};
+  for (const topic of topics) {
+    const key = topic.trim().toLowerCase();
+    const matches = subjectAttempts.filter((a) => {
+      const att = a.topic.trim().toLowerCase();
+      return att === key || att.includes(key) || key.includes(att);
+    });
+    if (matches.length > 0) {
+      topicQuizMap[topic] = {
+        attempts: matches.length,
+        avgScore: Math.round(matches.reduce((s, m) => s + m.scorePercent, 0) / matches.length),
+        bestScore: Math.max(...matches.map((m) => m.scorePercent)),
+      };
+    }
+  }
+
+  // Real-data recommended next topic:
+  // 1. Lowest scoring weak topic (<60%), 2. Lowest scoring <80%, 3. First incomplete topic, 4. First topic for review
+  const scoredTopics = topics
+    .filter((t) => Boolean(topicQuizMap[t]))
+    .sort((a, b) => topicQuizMap[a].avgScore - topicQuizMap[b].avgScore);
+  const weakest = scoredTopics[0];
+  const firstIncomplete = topics.find((t) => !completedSet.has(t.trim().toLowerCase()));
+
+  let recommendedTopic = topics[0] ?? subject.name;
+  let recommendedReason = 'Start here to begin your learning path and unlock progress tracking.';
+
+  if (weakest && topicQuizMap[weakest].avgScore < 60) {
+    recommendedTopic = weakest;
+    recommendedReason = `Based on your ${topicQuizMap[weakest].avgScore}% quiz average — revisiting this topic boosts mastery fastest.`;
+  } else if (weakest && topicQuizMap[weakest].avgScore < 80) {
+    recommendedTopic = weakest;
+    recommendedReason = `You are at ${topicQuizMap[weakest].avgScore}% here — one focused revision can lift it into strong mastery.`;
+  } else if (firstIncomplete) {
+    recommendedTopic = firstIncomplete;
+    recommendedReason =
+      completedCount > 0 || quizCount > 0
+        ? 'Next chapter in your learning path based on your current progress.'
+        : 'Recommended starting chapter for your selected education level.';
+  } else if (totalTopics > 0) {
+    recommendedTopic = topics[0];
+    recommendedReason = 'All chapters completed! Revisit any topic or take a mastery quiz to stay sharp.';
+  }
+
+  let status: SubjectRealProgress['status'] = 'not_started';
+  if (totalTopics > 0 && completedCount === totalTopics) {
+    status = 'completed';
+  } else if (avgScore !== null && avgScore < 60) {
+    status = 'needs_focus';
+  } else if (completedCount > 0 || quizCount > 0) {
+    status = 'in_progress';
+  }
+
+  const milestones: SubjectMilestone[] = [
+    {
+      id: 'first-step',
+      title: 'First Step',
+      desc: 'Complete 1 topic in this subject',
+      unlocked: completedCount >= 1,
+    },
+    {
+      id: 'halfway',
+      title: 'Halfway Explorer',
+      desc: 'Complete at least 50% of topics',
+      unlocked: totalTopics > 0 && completedCount >= Math.ceil(totalTopics / 2),
+    },
+    {
+      id: 'chapter-master',
+      title: 'Path Finisher',
+      desc: 'Complete all topics in this subject',
+      unlocked: totalTopics > 0 && completedCount === totalTopics,
+    },
+    {
+      id: 'first-quiz',
+      title: 'Quiz Starter',
+      desc: 'Complete 1 assessment in this subject',
+      unlocked: quizCount >= 1,
+    },
+    {
+      id: 'sharp-scorer',
+      title: 'Sharp Scorer',
+      desc: 'Score 80%+ on a subject quiz',
+      unlocked: bestScore !== null && bestScore >= 80,
+    },
+    {
+      id: 'perfect-recall',
+      title: 'Perfect Recall',
+      desc: 'Achieve 100% in a subject quiz',
+      unlocked: bestScore === 100,
+    },
+  ];
+
+  return {
+    topics,
+    totalTopics,
+    completedCount,
+    completionPercent,
+    quizCount,
+    avgScore,
+    bestScore,
+    topicQuizMap,
+    recommendedTopic,
+    recommendedReason,
+    status,
+    milestones,
+  };
 }
 
 export function classifyMastery(scorePercent: number): MasteryBand {

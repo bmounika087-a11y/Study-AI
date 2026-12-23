@@ -220,20 +220,20 @@ export function QuizView({
         <motion.div
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
-          className="bg-white/90 backdrop-blur-md border border-amber-100/90 shadow-sm shadow-amber-950/5 rounded-2xl overflow-hidden"
+          className="study-glass-card rounded-3xl overflow-hidden"
         >
           <div className="study-hero-quiz px-6 py-6 sm:px-8 sm:py-7 text-white relative overflow-hidden">
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute -top-10 -right-10 w-48 h-48 rounded-full bg-yellow-200/25 blur-2xl"
+              className="pointer-events-none absolute -top-12 -right-12 w-56 h-56 rounded-full bg-sky-300/25 blur-3xl"
             />
-            <p className="relative z-10 text-xs font-semibold text-amber-100 mb-1">
+            <p className="relative z-10 text-xs font-semibold text-sky-200 mb-1">
               Smart Assessment & Achievements
             </p>
-            <h1 className="relative z-10 font-display text-2xl sm:text-3xl font-bold text-white tracking-tight">
+            <h1 className="relative z-10 font-display text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
               Smart Practice & Quiz Studio
             </h1>
-            <p className="relative z-10 text-sm text-amber-50/95 mt-1 max-w-2xl leading-relaxed">
+            <p className="relative z-10 text-sm text-indigo-100/95 mt-1.5 max-w-2xl leading-relaxed">
               Generate custom quizzes, launch targeted weak-topic drills, and inspect mastery bands in{' '}
               {getLanguageMeta(language).nativeLabel} ({getLanguageMeta(language).label}).
             </p>
@@ -241,7 +241,7 @@ export function QuizView({
 
           <div className="p-6 sm:p-8 space-y-6">
           {/* Mode Selector Tabs */}
-          <div className="flex flex-wrap gap-1 p-1 bg-amber-50/80 border border-amber-100 rounded-xl w-fit">
+          <div className="flex flex-wrap gap-1 p-1 bg-indigo-50/75 border border-indigo-100 rounded-xl w-fit">
             {[
               { id: 'custom', label: 'Custom Quiz' },
               { id: 'smart', label: 'Smart Practice Zone' },
@@ -253,8 +253,8 @@ export function QuizView({
                 onClick={() => setSetupTab(tab.id as typeof setupTab)}
                 className={`px-4 py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
                   setupTab === tab.id
-                    ? 'bg-gradient-to-r from-amber-600 to-indigo-600 text-white shadow-sm'
-                    : 'text-amber-950/75 hover:text-amber-950'
+                    ? 'study-gradient-bg text-white shadow-sm'
+                    : 'text-indigo-900/75 hover:text-indigo-950 hover:bg-white/60'
                 }`}
               >
                 {tab.label}
@@ -279,7 +279,7 @@ export function QuizView({
                   <select
                     value={profile.selectedSubjectId}
                     onChange={(e) => void onSelectSubject(e.target.value)}
-                    className="w-full px-4 py-2.5 rounded-lg border border-slate-200 bg-white text-sm text-slate-900"
+                    className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-500 transition-all"
                   >
                     {SUBJECTS.map((s) => (
                       <option key={s.id} value={s.id}>
@@ -298,7 +298,7 @@ export function QuizView({
                     maxLength={120}
                     required
                     placeholder="Enter a topic or pick one below"
-                    className="w-full px-4 py-2.5 rounded-lg border border-slate-200 bg-white text-sm text-slate-900"
+                    className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-500 transition-all"
                   />
                 </label>
               </div>
@@ -394,14 +394,16 @@ export function QuizView({
               </p>
 
               {topicRows.filter((t) => t.band !== 'strong').length === 0 ? (
-                <div className="p-8 rounded-xl border border-dashed border-slate-300 text-center space-y-3">
-                  <Target className="w-8 h-8 text-indigo-400 mx-auto" />
-                  <p className="text-sm font-semibold text-slate-900">
+                <div className="p-10 rounded-2xl border border-dashed border-indigo-200 bg-indigo-50/25 text-center space-y-3">
+                  <div className="w-12 h-12 rounded-2xl bg-indigo-50 border border-indigo-100 text-indigo-500 flex items-center justify-center mx-auto">
+                    <Target className="w-6 h-6" />
+                  </div>
+                  <p className="text-sm font-bold text-slate-900">
                     {attempts.length === 0
                       ? 'Take your first quiz to unlock Smart Practice'
                       : 'All assessed topics are currently strong (80%+)'}
                   </p>
-                  <p className="text-xs text-slate-500 max-w-md mx-auto">
+                  <p className="text-xs text-slate-500 max-w-md mx-auto leading-relaxed">
                     You can launch a foundational practice session in {subject.name} right now.
                   </p>
                   <button
@@ -416,7 +418,7 @@ export function QuizView({
                         practiceMode: 'weak_topic_boost',
                       })
                     }
-                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg study-gradient-bg text-white text-xs font-semibold cursor-pointer"
+                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl study-gradient-bg text-white text-xs font-semibold study-btn-lift cursor-pointer"
                   >
                     {generating ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
                     Practice {subject.topics[0]}
@@ -429,7 +431,7 @@ export function QuizView({
                     .map((row) => (
                       <div
                         key={`${row.subjectId}-${row.topic}`}
-                        className="border border-slate-200 rounded-xl p-5 flex flex-col justify-between gap-4"
+                        className="border border-indigo-100 bg-white/95 rounded-2xl p-5 flex flex-col justify-between gap-4 study-card-hover"
                       >
                         <div>
                           <p className={`text-xs font-semibold ${row.band === 'weak' ? 'text-rose-700' : 'text-amber-700'}`}>
@@ -454,14 +456,14 @@ export function QuizView({
                                 practiceMode: 'weak_topic_boost',
                               })
                             }
-                            className="flex-1 px-3 py-2 rounded-lg study-gradient-bg text-white text-xs font-semibold cursor-pointer whitespace-nowrap"
+                            className="flex-1 px-3 py-2 rounded-xl study-gradient-bg text-white text-xs font-semibold study-btn-lift cursor-pointer whitespace-nowrap"
                           >
                             {generating ? 'Building...' : 'Start Booster Drill'}
                           </button>
                           <button
                             type="button"
                             onClick={() => onNavigate('visual', row.topic)}
-                            className="px-3 py-2 rounded-lg border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                            className="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:border-indigo-300 hover:text-indigo-700 transition-colors cursor-pointer"
                             title="Explain Visually"
                           >
                             <Eye className="w-4 h-4" />
@@ -607,10 +609,10 @@ export function QuizView({
       )}
 
       {phase === 'active' && quiz && (
-        <div className="bg-white/90 backdrop-blur-md border border-indigo-100/80 shadow-sm shadow-indigo-950/5 rounded-2xl overflow-hidden">
-          <div className="px-6 py-4 border-b border-indigo-100/70 bg-indigo-50/40 flex flex-wrap items-center justify-between gap-3">
+        <div className="study-glass-card rounded-3xl overflow-hidden">
+          <div className="px-6 py-4 border-b border-indigo-100/80 bg-gradient-to-r from-sky-50/70 via-white/90 to-indigo-50/70 flex flex-wrap items-center justify-between gap-3">
             <div>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs font-medium text-indigo-600 capitalize">
                 {quiz.subjectName} · {quiz.difficulty}
               </p>
               <h2 className="font-display text-lg font-bold text-slate-900">

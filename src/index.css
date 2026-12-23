@@ -43,16 +43,21 @@
 }
 
 .study-sidebar-bg {
-  background: linear-gradient(180deg, #0b1232 0%, #151b4b 50%, #231656 100%);
+  background: linear-gradient(180deg, #0b1437 0%, #111d4a 52%, #1b225c 100%);
 }
 
-/* Welcome / Auth Luminous Canvas */
-.study-auth-canvas {
-  background:
-    radial-gradient(circle at 8% 8%, rgba(59, 130, 246, 0.12), transparent 42%),
-    radial-gradient(circle at 92% 18%, rgba(139, 92, 246, 0.14), transparent 40%),
-    radial-gradient(circle at 20% 94%, rgba(20, 184, 166, 0.1), transparent 36%),
-    linear-gradient(165deg, #ffffff 0%, #f5f7ff 56%, #faf5ff 100%);
+.study-sidebar-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(199, 210, 254, 0.25) transparent;
+}
+
+.study-sidebar-scroll::-webkit-scrollbar {
+  width: 4px;
+}
+
+.study-sidebar-scroll::-webkit-scrollbar-thumb {
+  background: rgba(199, 210, 254, 0.24);
+  border-radius: 9999px;
 }
 
 /* Ambient Base Wallpaper Canvas */
@@ -142,60 +147,106 @@
     linear-gradient(160deg, rgba(253, 244, 255, 0.74) 0%, rgba(238, 242, 255, 0.72) 56%, rgba(245, 243, 255, 0.66) 100%);
 }
 
-.study-canvas-teacher {
-  background:
-    radial-gradient(circle at 12% 12%, rgba(15, 23, 42, 0.14), transparent 42%),
-    radial-gradient(circle at 88% 18%, rgba(29, 78, 216, 0.18), transparent 44%),
-    linear-gradient(160deg, rgba(241, 245, 249, 0.78) 0%, rgba(239, 246, 255, 0.72) 58%, rgba(248, 250, 252, 0.68) 100%);
-}
-
-/* Per-Page Distinct Hero Banner Gradients */
+/* Per-Page Distinct Hero Banner Gradients (harmonized navy/ocean-blue/indigo/lavender family) */
 .study-welcome-banner {
-  background: linear-gradient(125deg, #1d4ed8 0%, #4338ca 48%, #6d28d9 100%);
+  background: linear-gradient(125deg, #0f3a7d 0%, #2563eb 46%, #6d28d9 100%);
 }
 
 .study-hero-subjects {
-  background: linear-gradient(125deg, #1e40af 0%, #0369a1 52%, #0d9488 100%);
+  background: linear-gradient(125deg, #0f3b78 0%, #0284c7 52%, #0d9488 100%);
 }
 
 .study-hero-tutor {
-  background: linear-gradient(125deg, #4c1d95 0%, #5b21b6 48%, #4338ca 100%);
+  background: linear-gradient(125deg, #1e1b4b 0%, #4338ca 48%, #7c3aed 100%);
 }
 
 .study-hero-visual {
-  background: linear-gradient(125deg, #0f766e 0%, #0284c7 58%, #2563eb 100%);
+  background: linear-gradient(125deg, #0c4a6e 0%, #0284c7 54%, #4f46e5 100%);
 }
 
 .study-hero-quiz {
-  background: linear-gradient(125deg, #b45309 0%, #d97706 42%, #4f46e5 100%);
+  background: linear-gradient(125deg, #1e3a8a 0%, #4f46e5 52%, #7c3aed 100%);
 }
 
 .study-hero-flashcards {
-  background: linear-gradient(125deg, #047857 0%, #059669 48%, #0f766e 100%);
+  background: linear-gradient(125deg, #065f46 0%, #0d9488 50%, #2563eb 100%);
 }
 
 .study-hero-documents {
-  background: linear-gradient(125deg, #1e293b 0%, #3730a3 55%, #4f46e5 100%);
+  background: linear-gradient(125deg, #0f172a 0%, #1e3a8a 52%, #4f46e5 100%);
 }
 
 .study-hero-content {
-  background: linear-gradient(125deg, #9d174d 0%, #7e22ce 55%, #4f46e5 100%);
+  background: linear-gradient(125deg, #312e81 0%, #6d28d9 54%, #a855f7 100%);
 }
 
 .study-hero-roadmap {
-  background: linear-gradient(125deg, #047857 0%, #0d9488 45%, #4338ca 100%);
+  background: linear-gradient(125deg, #065f46 0%, #0284c7 48%, #4338ca 100%);
 }
 
 .study-hero-analytics {
-  background: linear-gradient(125deg, #1e3a8a 0%, #1d4ed8 48%, #6d28d9 100%);
+  background: linear-gradient(125deg, #0f172a 0%, #1d4ed8 48%, #6d28d9 100%);
 }
 
 .study-hero-voice {
-  background: linear-gradient(125deg, #86198f 0%, #7e22ce 48%, #3730a3 100%);
+  background: linear-gradient(125deg, #312e81 0%, #6d28d9 50%, #9333ea 100%);
 }
 
-.study-hero-teacher {
-  background: linear-gradient(125deg, #0f172a 0%, #1e3a8a 58%, #1d4ed8 100%);
+.study-hero-profile {
+  background: linear-gradient(125deg, #0369a1 0%, #4338ca 52%, #7c3aed 100%);
+}
+
+.study-hero-settings {
+  background: linear-gradient(125deg, #1e3a8a 0%, #3730a3 55%, #5b21b6 100%);
+}
+
+.study-canvas-profile {
+  background:
+    radial-gradient(circle at 10% 10%, rgba(14, 165, 233, 0.16), transparent 44%),
+    radial-gradient(circle at 90% 84%, rgba(139, 92, 246, 0.18), transparent 44%),
+    linear-gradient(160deg, rgba(240, 249, 255, 0.78) 0%, rgba(245, 243, 255, 0.72) 56%, rgba(255, 255, 255, 0.7) 100%);
+}
+
+.study-canvas-settings {
+  background:
+    radial-gradient(circle at 12% 14%, rgba(37, 99, 235, 0.14), transparent 44%),
+    radial-gradient(circle at 86% 80%, rgba(124, 58, 237, 0.16), transparent 44%),
+    linear-gradient(160deg, rgba(248, 250, 252, 0.8) 0%, rgba(238, 242, 255, 0.72) 56%, rgba(245, 243, 255, 0.68) 100%);
+}
+
+.study-ocean-hero {
+  background:
+    radial-gradient(circle at 82% 20%, rgba(167, 139, 250, 0.34), transparent 48%),
+    radial-gradient(circle at 12% 85%, rgba(56, 189, 248, 0.28), transparent 48%),
+    linear-gradient(125deg, #0c4a6e 0%, #1d4ed8 38%, #5b21b6 78%, #6d28d9 100%);
+}
+
+.study-glass-card {
+  background: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(203, 213, 255, 0.65);
+  box-shadow: 0 10px 30px -18px rgba(30, 58, 138, 0.22);
+}
+
+.study-garden-surface {
+  background:
+    radial-gradient(circle at 10% 15%, rgba(16, 185, 129, 0.12), transparent 46%),
+    radial-gradient(circle at 90% 20%, rgba(167, 139, 250, 0.16), transparent 46%),
+    linear-gradient(160deg, rgba(255, 255, 255, 0.94) 0%, rgba(240, 253, 244, 0.82) 52%, rgba(245, 243, 255, 0.86) 100%);
+}
+
+@keyframes study-float {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+.study-float-gentle {
+  animation: study-float 4.8s ease-in-out infinite;
 }
 
 /* Subtle Interactive Transitions */
@@ -207,7 +258,7 @@
 
 .study-card-hover:hover {
   transform: translateY(-2px);
-  box-shadow: 0 12px 26px -14px rgba(49, 46, 129, 0.28);
+  box-shadow: 0 14px 28px -16px rgba(49, 46, 129, 0.3);
 }
 
 .study-btn-lift {
@@ -218,7 +269,7 @@
 
 .study-btn-lift:hover:not(:disabled) {
   transform: translateY(-1px);
-  box-shadow: 0 10px 20px -10px rgba(67, 56, 202, 0.45);
+  box-shadow: 0 10px 22px -12px rgba(67, 56, 202, 0.45);
 }
 
 .study-btn-lift:active:not(:disabled) {

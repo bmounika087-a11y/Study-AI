@@ -85,6 +85,24 @@ export function FlashcardsView({
     };
   }, []);
 
+  useEffect(() => {
+    if (order.length === 0) return;
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT')) {
+        return;
+      }
+      if (e.key === 'ArrowRight') {
+        handleMove(1);
+      } else if (e.key === 'ArrowLeft') {
+        handleMove(-1);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [order.length]);
+
   const weakTopics = useMemo(
     () =>
       computeTopicMastery(attempts)
@@ -258,11 +276,11 @@ export function FlashcardsView({
 
   return (
     <div className="space-y-6">
-      <div className="bg-white/90 backdrop-blur-md border border-emerald-100/90 shadow-sm shadow-emerald-950/5 rounded-2xl overflow-hidden">
-        <div className="study-hero-flashcards px-6 py-6 sm:px-7 text-white relative overflow-hidden flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="study-glass-card rounded-3xl overflow-hidden">
+        <div className="study-hero-flashcards px-6 py-6 sm:px-8 text-white relative overflow-hidden flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute -top-12 -right-12 w-48 h-48 rounded-full bg-emerald-200/20 blur-2xl"
+            className="pointer-events-none absolute -top-12 -right-12 w-52 h-52 rounded-full bg-sky-300/20 blur-3xl"
           />
           <div className="relative z-10">
             <p className="text-xs font-semibold text-emerald-100 mb-1">
@@ -389,19 +407,32 @@ export function FlashcardsView({
 
       {/* Empty State or Interactive Deck */}
       {!deck || !activeCard ? (
-        <div className="bg-white border border-dashed border-slate-200 rounded-2xl p-12 text-center space-y-3">
-          <Layers className="w-10 h-10 text-indigo-400 mx-auto" />
-          <h2 className="font-display text-lg font-bold text-slate-900">
-            Ready for fast active recall
-          </h2>
-          <p className="text-sm text-slate-500 max-w-md mx-auto">
-            Choose any topic above to generate a custom flip-card deck with hints, voice playback, and progress tracking. Weak topics from your quizzes appear automatically for one-click revision.
-          </p>
+        <div className="study-glass-card rounded-3xl p-10 sm:p-12 text-center space-y-4">
+          <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-teal-50 to-sky-50 border border-teal-100 text-teal-600 flex items-center justify-center mx-auto">
+            <Layers className="w-7 h-7" />
+          </div>
+          <div className="space-y-1.5">
+            <h2 className="font-display text-xl font-bold text-slate-900">
+              Ready for fast active recall
+            </h2>
+            <p className="text-sm text-slate-600 max-w-md mx-auto leading-relaxed">
+              Choose any topic above to generate an interactive flip-card deck with hints, voice playback, and mastery tracking.
+            </p>
+          </div>
+          <button
+            type="button"
+            disabled={generating}
+            onClick={() => void handleGenerate(activeSubject.topics[0], 'standard')}
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-teal-600 to-blue-600 text-white text-xs font-semibold study-btn-lift cursor-pointer disabled:opacity-60"
+          >
+            <Sparkles className="w-4 h-4" />
+            Try {activeSubject.topics[0]} Deck
+          </button>
         </div>
       ) : (
         <div className="space-y-5">
           {/* Deck Header & Progress */}
-          <div className="bg-white/90 backdrop-blur-md border border-indigo-100/80 shadow-sm shadow-indigo-950/5 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="study-glass-card rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="space-y-1 min-w-0">
               <h2 className="font-display text-lg font-bold text-slate-900 truncate">
                 {deck.title}

@@ -2,12 +2,16 @@ import { useEffect, useRef, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
+  ArrowRight,
   BookmarkPlus,
+  BookOpen,
   Check,
   FileText,
   FileUp,
   HelpCircle,
   History,
+  Lightbulb,
+  ListChecks,
   Loader2,
   Map as MapIcon,
   Sparkles,
@@ -59,31 +63,37 @@ const ACTION_MODES: Array<{
   id: DocumentAnalysisMode;
   labels: Record<AppLanguage, string>;
   desc: string;
+  icon: typeof Sparkles;
 }> = [
   {
     id: 'summary',
     labels: { en: 'Quick Summary', te: 'త్వరిత సారాంశం', hi: 'त्वरित सारांश', ta: 'சுருக்கமான பார்வை' },
     desc: 'Crisp recap & bullets',
+    icon: Sparkles,
   },
   {
     id: 'notes',
     labels: { en: 'Study Notes', te: 'స్టడీ నోట్స్', hi: 'अध्ययन नोट्स', ta: 'படிப்புக் குறிப்புகள்' },
     desc: 'Exam-ready Markdown',
+    icon: BookOpen,
   },
   {
     id: 'questions',
     labels: { en: 'Practice Q&A', te: 'ప్రాక్టీస్ ప్రశ్నలు', hi: 'अभ्यास प्रश्न', ta: 'பயிற்சி வினாக்கள்' },
     desc: 'MCQs + answer key',
+    icon: ListChecks,
   },
   {
     id: 'explain',
     labels: { en: 'Explain Simply', te: 'సులభ వివరణ', hi: 'सरल व्याख्या', ta: 'எளிய விளக்கம்' },
     desc: 'Easy analogies & steps',
+    icon: Lightbulb,
   },
   {
     id: 'roadmap',
     labels: { en: 'Create Roadmap', te: 'రోడ్‌మ్యాప్ సృష్టించు', hi: 'रोडमैप बनाएं', ta: 'வழிகாட்டி உருவாக்கு' },
     desc: '4-phase study path',
+    icon: MapIcon,
   },
 ];
 
@@ -389,21 +399,25 @@ export function DocumentsView({
 
   return (
     <div className="space-y-6">
-      <div className="bg-white/90 backdrop-blur-md border border-slate-200/90 shadow-sm shadow-indigo-950/5 rounded-2xl overflow-hidden">
+      <div className="study-glass-card rounded-3xl overflow-hidden">
         <div className="study-hero-documents px-6 py-6 sm:px-8 sm:py-7 text-white relative overflow-hidden flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute -top-12 -right-12 w-52 h-52 rounded-full bg-indigo-300/20 blur-2xl"
+            className="pointer-events-none absolute -top-12 -right-12 w-56 h-56 rounded-full bg-sky-300/20 blur-2xl"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -bottom-16 left-10 w-44 h-44 rounded-full bg-violet-300/15 blur-2xl"
           />
           <div className="relative z-10">
             <p className="text-xs font-semibold text-indigo-100 mb-1">
               Upload Notes & Syllabus Analyzer
             </p>
             <h1 className="font-display text-2xl sm:text-3xl font-bold text-white tracking-tight flex items-center gap-2.5">
-              <FileUp className="w-6 h-6 text-indigo-200" />
+              <FileUp className="w-6 h-6 text-sky-200" />
               Document Upload & AI Studio
             </h1>
-            <p className="text-sm text-slate-100/95 mt-1 max-w-2xl leading-relaxed">
+            <p className="text-sm text-indigo-50/95 mt-1 max-w-2xl leading-relaxed">
               Upload PDFs, syllabus files, note photos, or text notes to generate quick summaries, study notes, practice questions, a 4-phase roadmap, and voice readouts in{' '}
               {getLanguageMeta(language).nativeLabel} ({getLanguageMeta(language).label}).
             </p>
@@ -413,7 +427,7 @@ export function DocumentsView({
             value={profile.selectedSubjectId}
             onChange={(e) => void onSelectSubject(e.target.value)}
             aria-label="Select subject for uploaded document"
-            className="relative z-10 px-3.5 py-2 rounded-xl border border-white/30 bg-white/95 text-sm font-medium text-slate-900 cursor-pointer shrink-0"
+            className="relative z-10 px-3.5 py-2.5 rounded-xl border border-white/30 bg-white/95 text-sm font-medium text-slate-900 shadow-sm focus:outline-none focus:ring-2 focus:ring-sky-300/60 cursor-pointer shrink-0"
           >
             {SUBJECTS.map((s) => (
               <option key={s.id} value={s.id}>
@@ -546,28 +560,38 @@ export function DocumentsView({
         </div>
 
         {/* One-Click Analysis Modes */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
           {ACTION_MODES.map((m) => {
             const isLoading = busyMode === m.id;
             const disabled = !uploaded || busyMode !== null;
+            const ModeIcon = m.icon;
             return (
               <button
                 key={m.id}
                 type="button"
                 disabled={disabled}
                 onClick={() => void handleAnalyze(m.id)}
-                className={`p-3 rounded-xl border text-left transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+                className={`group p-3.5 rounded-2xl border text-left transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
                   m.id === 'roadmap'
-                    ? 'border-indigo-200 bg-indigo-50/70 hover:bg-indigo-100/80'
-                    : 'border-slate-200 bg-white hover:border-indigo-300 hover:bg-slate-50'
+                    ? 'border-indigo-200/90 bg-gradient-to-br from-indigo-50/90 to-sky-50/80 hover:border-indigo-300 hover:shadow-sm'
+                    : 'border-slate-200/90 bg-white/90 hover:border-indigo-300 hover:bg-indigo-50/35 hover:shadow-sm'
                 }`}
               >
-                <div className="flex items-center justify-between gap-1">
-                  <span className="text-xs font-bold text-slate-900">
-                    {m.labels[language]}
+                <div className="flex items-center justify-between gap-2 mb-2">
+                  <span
+                    className={`w-8 h-8 rounded-xl flex items-center justify-center transition-colors ${
+                      m.id === 'roadmap'
+                        ? 'study-gradient-bg text-white shadow-xs'
+                        : 'bg-indigo-50 text-indigo-600 group-hover:bg-indigo-100'
+                    }`}
+                  >
+                    <ModeIcon className="w-4 h-4" />
                   </span>
                   {isLoading && <Loader2 className="w-3.5 h-3.5 animate-spin text-indigo-600 shrink-0" />}
                 </div>
+                <span className="block text-xs font-bold text-slate-900">
+                  {m.labels[language]}
+                </span>
                 <p className="text-[11px] text-slate-500 mt-0.5">{m.desc}</p>
               </button>
             );
@@ -619,7 +643,7 @@ export function DocumentsView({
         <motion.div
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
-          className="bg-white/90 backdrop-blur-md border border-indigo-100/80 shadow-sm shadow-indigo-950/5 rounded-2xl p-6 sm:p-8 space-y-5"
+          className="study-glass-card rounded-3xl p-6 sm:p-8 space-y-5"
         >
           <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-100 pb-4">
             <div className="min-w-0">
@@ -632,7 +656,7 @@ export function DocumentsView({
               <button
                 type="button"
                 onClick={() => void handleListen()}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg study-gradient-bg text-white text-xs font-semibold hover:opacity-95 cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl study-gradient-bg text-white text-xs font-semibold study-btn-lift cursor-pointer whitespace-nowrap"
               >
                 {speaking ? (
                   <>
@@ -651,7 +675,7 @@ export function DocumentsView({
                 type="button"
                 onClick={() => void handleSaveNotes()}
                 disabled={savingNotes || notesSaved}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-200 text-xs font-semibold text-slate-700 hover:border-indigo-300 hover:text-indigo-700 disabled:opacity-65 cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:border-indigo-300 hover:text-indigo-700 disabled:opacity-65 cursor-pointer whitespace-nowrap transition-colors"
               >
                 {notesSaved ? (
                   <>
@@ -677,7 +701,7 @@ export function DocumentsView({
                     }
                   }}
                   disabled={savingRoadmap}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 disabled:opacity-65 cursor-pointer whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 study-btn-lift disabled:opacity-65 cursor-pointer whitespace-nowrap"
                 >
                   <MapIcon className="w-3.5 h-3.5" />
                   {roadmapSaved
@@ -731,15 +755,25 @@ export function DocumentsView({
       )}
 
       {/* Saved Document History */}
-      <div className="bg-white/90 backdrop-blur-md border border-indigo-100/80 shadow-sm shadow-indigo-950/5 rounded-2xl p-6 space-y-4">
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="font-display text-lg font-bold text-slate-900 flex items-center gap-2">
-            <History className="w-5 h-5 text-indigo-600" />
-            Document History
-          </h2>
-          <span className="text-xs text-slate-500 tabular-nums">
-            {history.length} saved
-          </span>
+      <div className="study-glass-card rounded-3xl p-6 sm:p-7 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <h2 className="font-display text-lg font-bold text-slate-900 flex items-center gap-2">
+              <History className="w-5 h-5 text-indigo-600" />
+              Document History
+            </h2>
+            <span className="text-xs text-slate-500 tabular-nums">
+              {history.length} saved
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => onNavigate('content')}
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl border border-indigo-200 bg-indigo-50/70 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 transition-colors cursor-pointer whitespace-nowrap"
+          >
+            Content Studio
+            <ArrowRight className="w-3.5 h-3.5" />
+          </button>
         </div>
 
         {loadingHistory ? (
@@ -748,15 +782,21 @@ export function DocumentsView({
             Loading document history...
           </div>
         ) : history.length === 0 ? (
-          <p className="text-xs text-slate-500 py-6 text-center">
-            Analyzed PDFs, note photos, and text files are saved here automatically for quick review and voice playback.
-          </p>
+          <div className="py-10 px-4 rounded-2xl border border-dashed border-indigo-200/80 bg-indigo-50/25 text-center space-y-2.5">
+            <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-indigo-100 to-sky-100 text-indigo-600 flex items-center justify-center mx-auto shadow-xs">
+              <FileText className="w-6 h-6" />
+            </div>
+            <p className="text-sm font-bold text-slate-900">No analyzed documents yet</p>
+            <p className="text-xs text-slate-500 max-w-md mx-auto leading-relaxed">
+              Analyzed PDFs, note photos, and text files are saved here automatically for quick review and voice playback.
+            </p>
+          </div>
         ) : (
           <div className="divide-y divide-slate-100">
             {history.map((item) => (
               <div
                 key={item.id}
-                className="py-3 flex flex-wrap items-center justify-between gap-3"
+                className="py-3 px-2 -mx-2 rounded-xl hover:bg-indigo-50/40 transition-colors flex flex-wrap items-center justify-between gap-3"
               >
                 <button
                   type="button"
@@ -783,7 +823,7 @@ export function DocumentsView({
                   type="button"
                   onClick={() => void handleDeleteHistory(item.id)}
                   aria-label="Delete document record"
-                  className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 cursor-pointer shrink-0"
+                  className="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer shrink-0"
                 >
                   <Trash2 className="w-4 h-4" />
                 </button>

@@ -14,6 +14,7 @@ import {
 import {
   AlertTriangle,
   CheckCircle2,
+  ClipboardCheck,
   Clock,
   Compass,
   Loader2,
@@ -222,10 +223,14 @@ export function AnalyticsView({
 
   return (
     <div className="space-y-8">
-      <div className="study-hero-analytics relative overflow-hidden rounded-2xl p-6 sm:p-8 text-white shadow-lg shadow-blue-950/15 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+      <div className="study-hero-analytics relative overflow-hidden rounded-3xl p-6 sm:p-8 text-white shadow-lg shadow-blue-950/15 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div
           aria-hidden="true"
           className="pointer-events-none absolute -top-12 -right-12 w-56 h-56 rounded-full bg-indigo-300/20 blur-2xl"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -bottom-16 left-10 w-44 h-44 rounded-full bg-sky-300/20 blur-2xl"
         />
         <div className="relative z-10">
           <p className="text-xs font-semibold text-blue-100 mb-1">
@@ -279,7 +284,7 @@ export function AnalyticsView({
       )}
 
       {/* Real-Data Motivational Insight Banner */}
-      <div className="rounded-2xl border border-indigo-200 bg-gradient-to-r from-indigo-50/90 via-white to-violet-50/60 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="study-glass-card rounded-3xl p-5 sm:p-6 bg-gradient-to-r from-indigo-50/85 via-white/95 to-sky-50/75 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="space-y-1">
           <p className="text-xs font-semibold text-indigo-700">
             Personalized learning insight · {activeSubject.name}
@@ -291,7 +296,7 @@ export function AnalyticsView({
         <button
           type="button"
           onClick={() => onNavigate('quiz')}
-          className="px-4 py-2 rounded-lg bg-white border border-indigo-200 text-xs font-semibold text-indigo-700 hover:bg-indigo-50 shrink-0 cursor-pointer whitespace-nowrap"
+          className="px-4 py-2.5 rounded-xl study-gradient-bg text-white text-xs font-semibold study-btn-lift shrink-0 cursor-pointer whitespace-nowrap"
         >
           Practice Next
         </button>
@@ -332,7 +337,7 @@ export function AnalyticsView({
 
       {/* Weak / Average / Strong Topic Analysis */}
       {topicRows.length > 0 && (
-        <section className="bg-white/90 backdrop-blur-md border border-indigo-100/80 shadow-sm shadow-indigo-950/5 rounded-2xl p-6 space-y-4">
+        <section className="study-glass-card rounded-3xl p-6 sm:p-7 space-y-4">
           <h2 className="font-display text-lg font-bold text-slate-900">
             Topic-wise mastery breakdown
           </h2>
@@ -389,14 +394,36 @@ export function AnalyticsView({
         </div>
 
         {plans.length === 0 ? (
-          <div className="bg-white border border-dashed border-slate-300 rounded-2xl p-8 text-center">
-            <Compass className="w-8 h-8 text-indigo-400 mx-auto mb-3" />
-            <p className="text-sm font-semibold text-slate-900">
-              No study recommendations yet
-            </p>
-            <p className="text-xs text-slate-500 mt-1 max-w-md mx-auto">
-              Click Generate Study Plan to create tailored focus modules based on your {activeSubject.name} goal and quiz results.
-            </p>
+          <div className="study-glass-card rounded-3xl p-10 text-center space-y-3.5">
+            <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-indigo-100 to-sky-100 text-indigo-600 flex items-center justify-center mx-auto shadow-xs">
+              <Compass className="w-6 h-6" />
+            </div>
+            <div className="space-y-1">
+              <p className="text-sm font-bold text-slate-900">
+                No study recommendations yet
+              </p>
+              <p className="text-xs text-slate-500 max-w-md mx-auto leading-relaxed">
+                Click Generate Study Plan to create tailored focus modules based on your {activeSubject.name} goal and quiz results.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => void handleGenerateRecommendations()}
+              disabled={generatingPlan}
+              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl study-gradient-bg text-white text-xs font-semibold study-btn-lift disabled:opacity-60 cursor-pointer whitespace-nowrap"
+            >
+              {generatingPlan ? (
+                <>
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  Analyzing...
+                </>
+              ) : (
+                <>
+                  <Compass className="w-3.5 h-3.5" />
+                  Generate Study Plan
+                </>
+              )}
+            </button>
           </div>
         ) : (
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
@@ -410,8 +437,8 @@ export function AnalyticsView({
                   initial={{ opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.25, delay: idx * 0.04 }}
-                  className={`bg-white border rounded-2xl p-6 flex flex-col justify-between gap-5 ${
-                    isDone ? 'border-emerald-200 bg-emerald-50/20' : 'border-slate-200'
+                  className={`study-glass-card study-card-hover rounded-2xl p-6 flex flex-col justify-between gap-5 ${
+                    isDone ? 'border-emerald-200 bg-emerald-50/35' : ''
                   }`}
                 >
                   <div className="space-y-3">
@@ -465,7 +492,7 @@ export function AnalyticsView({
                             type="button"
                             disabled={isBusy}
                             onClick={() => void handleAdvanceStatus(plan, 'in_progress')}
-                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-700 hover:border-indigo-300 hover:text-indigo-700 cursor-pointer whitespace-nowrap"
+                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:border-indigo-300 hover:text-indigo-700 transition-colors cursor-pointer whitespace-nowrap"
                           >
                             <Clock className="w-3.5 h-3.5" />
                             Start
@@ -475,7 +502,7 @@ export function AnalyticsView({
                           type="button"
                           disabled={isBusy}
                           onClick={() => void handleAdvanceStatus(plan, 'completed')}
-                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 cursor-pointer whitespace-nowrap"
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 study-btn-lift cursor-pointer whitespace-nowrap"
                         >
                           <CheckCircle2 className="w-3.5 h-3.5" />
                           Complete
@@ -500,7 +527,7 @@ export function AnalyticsView({
 
       {/* Analytics Charts */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div className="lg:col-span-7 bg-white/90 backdrop-blur-md border border-indigo-100/80 shadow-sm shadow-indigo-950/5 rounded-2xl p-6">
+        <div className="lg:col-span-7 study-glass-card rounded-3xl p-6">
           <h2 className="font-display text-lg font-bold text-slate-900 mb-1">
             Score progression
           </h2>
@@ -541,7 +568,7 @@ export function AnalyticsView({
           )}
         </div>
 
-        <div className="lg:col-span-5 bg-white/90 backdrop-blur-md border border-indigo-100/80 shadow-sm shadow-indigo-950/5 rounded-2xl p-6">
+        <div className="lg:col-span-5 study-glass-card rounded-3xl p-6">
           <h2 className="font-display text-lg font-bold text-slate-900 mb-1">
             Accuracy by difficulty
           </h2>
@@ -572,7 +599,7 @@ export function AnalyticsView({
       </div>
 
       {/* Filterable Attempt History Table */}
-      <section className="bg-white/90 backdrop-blur-md border border-indigo-100/80 shadow-sm shadow-indigo-950/5 rounded-2xl p-6 space-y-5">
+      <section className="study-glass-card rounded-3xl p-6 sm:p-7 space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <h2 className="font-display text-lg font-bold text-slate-900">
             Assessment history
@@ -586,7 +613,7 @@ export function AnalyticsView({
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search topic..."
-                className="pl-9 pr-3 py-2 rounded-lg border border-slate-200 bg-slate-50 text-xs text-slate-800 focus:outline-none focus:bg-white focus:ring-2 focus:ring-indigo-500/25 w-44"
+                className="pl-9 pr-3 py-2 rounded-xl border border-slate-200 bg-white/90 text-xs text-slate-800 focus:outline-none focus:bg-white focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-400 w-44"
               />
             </div>
 
@@ -594,7 +621,7 @@ export function AnalyticsView({
               value={subjectFilter}
               onChange={(e) => setSubjectFilter(e.target.value)}
               aria-label="Filter by subject"
-              className="px-3 py-2 rounded-lg border border-slate-200 bg-white text-xs text-slate-700"
+              className="px-3 py-2 rounded-xl border border-slate-200 bg-white/90 text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-400 cursor-pointer"
             >
               <option value="all">All subjects</option>
               {SUBJECTS.map((s) => (
@@ -607,8 +634,28 @@ export function AnalyticsView({
         </div>
 
         {filteredAttempts.length === 0 ? (
-          <div className="py-10 text-center text-sm text-slate-500">
-            No matching assessments found.
+          <div className="py-10 px-4 rounded-2xl border border-dashed border-indigo-200/80 bg-indigo-50/25 text-center space-y-3">
+            <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-indigo-100 to-sky-100 text-indigo-600 flex items-center justify-center mx-auto shadow-xs">
+              <ClipboardCheck className="w-6 h-6" />
+            </div>
+            <p className="text-sm font-bold text-slate-900">
+              {attempts.length === 0 ? 'No quiz attempts yet' : 'No matching assessments found'}
+            </p>
+            <p className="text-xs text-slate-500 max-w-sm mx-auto">
+              {attempts.length === 0
+                ? 'Take your first adaptive quiz to unlock score trends, mastery bands, and personalized insights.'
+                : 'Try adjusting your search or subject filter to view more quiz history.'}
+            </p>
+            {attempts.length === 0 && (
+              <button
+                type="button"
+                onClick={() => onNavigate('quiz')}
+                className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl study-gradient-bg text-white text-xs font-semibold study-btn-lift cursor-pointer whitespace-nowrap"
+              >
+                <ClipboardCheck className="w-3.5 h-3.5" />
+                Start First Quiz
+              </button>
+            )}
           </div>
         ) : (
           <div className="overflow-x-auto">

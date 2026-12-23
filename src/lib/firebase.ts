@@ -1,124 +1,212 @@
-import { initializeApp } from 'firebase/app';
-import {
-  getAuth,
-  GoogleAuthProvider,
-  signInWithPopup,
-  signOut,
-  type User,
-} from 'firebase/auth';
-import {
-  getFirestore,
-  doc,
-  getDoc,
-  getDocFromServer,
-  setDoc,
-  updateDoc,
-  deleteDoc,
-  collection,
-  addDoc,
-  getDocs,
-  query,
-  where,
-  orderBy,
-  limit,
-  serverTimestamp,
-  writeBatch,
-  type Timestamp,
-} from 'firebase/firestore';
-import firebaseConfig from '../../firebase-applet-config.json';
-import {
-  TEACHER_BOOTSTRAP_EMAIL,
-  type AppLanguage,
-  type ContentType,
-  type DifficultyLevel,
-  type DocumentAnalysisMode,
-  type StudyPlanPriority,
-  type StudyPlanStatus,
-  type VisualDiagramNode,
+import type {
+  AppLanguage,
+  ContentType,
+  DifficultyLevel,
+  DocumentAnalysisMode,
+  EducationLevel,
+  StudyPlanPriority,
+  StudyPlanStatus,
+  VisualDiagramNode,
 } from '../shared/catalog';
 
-const app = initializeApp(firebaseConfig);
-export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
-export const auth = getAuth(app);
-export const googleProvider = new GoogleAuthProvider();
-googleProvider.setCustomParameters({ prompt: 'select_account' });
+export const LOCAL_STUDENT_UID = 'student-local';
+const STORAGE_KEY = 'studyai_local_workspace_v1';
+const PROFILES_INDEX_KEY = 'studyai_local_profiles_v1';
+const ACTIVE_PROFILE_KEY = 'studyai_active_profile_id_v1';
 
-export enum OperationType {
-  CREATE = 'create',
-  UPDATE = 'update',
-  DELETE = 'delete',
-  LIST = 'list',
-  GET = 'get',
-  WRITE = 'write',
+export interface LocalProfileSummary {
+  id: string;
+  displayName: string;
+  updatedAtMs: number;
 }
 
-export interface FirestoreErrorInfo {
-  error: string;
-  operationType: OperationType;
-  path: string | null;
-  authInfo: {
-    userId?: string | null;
-    email?: string | null;
-    emailVerified?: boolean | null;
-    isAnonymous?: boolean | null;
-    tenantId?: string | null;
-    providerInfo?: {
-      providerId?: string | null;
-      email?: string | null;
-    }[];
-  };
+function storageKeyForProfile(profileId: string): string {
+  if (!profileId || profileId === LOCAL_STUDENT_UID) return STORAGE_KEY;
+  return `studyai_local_workspace_${profileId}`;
 }
 
-export function handleFirestoreError(
-  error: unknown,
-  operationType: OperationType,
-  path: string | null,
-): never {
-  const errInfo: FirestoreErrorInfo = {
-    error: error instanceof Error ? error.message : String(error),
-    authInfo: {
-      userId: auth.currentUser?.uid,
-      email: auth.currentUser?.email,
-      emailVerified: auth.currentUser?.emailVerified,
-      isAnonymous: auth.currentUser?.isAnonymous,
-      tenantId: auth.currentUser?.tenantId,
-      providerInfo:
-        auth.currentUser?.providerData?.map((provider) => ({
-          providerId: provider.providerId,
-          email: provider.email,
-        })) || [],
-    },
-    operationType,
-    path,
-  };
-  console.error('Firestore Error: ', JSON.stringify(errInfo));
-  throw new Error(JSON.stringify(errInfo));
-}
-
-export async function testConnection(): Promise<void> {
+export function getActiveLocalProfileId(): string {
+  if (typeof window === 'undefined') return LOCAL_STUDENT_UID;
   try {
-    await getDocFromServer(doc(db, 'test', 'connection'));
-  } catch (error) {
-    if (error instanceof Error && error.message.includes('the client is offline')) {
-      console.error('Please check your Firebase configuration.');
+    const saved = window.localStorage.getItem(ACTIVE_PROFILE_KEY);
+    if (saved && /^[a-zA-Z0-9_-]{1,64}$/.test(saved)) return saved;
+  } catch {
+    // Ignore storage read errors in restricted privacy contexts.
+  }
+  return LOCAL_STUDENT_UID;
+}
+
+function readProfilesIndex(): LocalProfileSummary[] {
+  if (typeof window === 'undefined') {
+    return [{ id: LOCAL_STUDENT_UID, displayName: 'Student', updatedAtMs: Date.now() }];
+  }
+  try {
+    const raw = window.localStorage.getItem(PROFILES_INDEX_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as unknown;
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        const clean = parsed
+          .filter(
+            (item): item is LocalProfileSummary =>
+              Boolean(item) &&
+              typeof (item as LocalProfileSummary).id === 'string' &&
+              /^[a-zA-Z0-9_-]{1,64}$/.test((item as LocalProfileSummary).id),
+          )
+          .map((item) => ({
+            id: item.id,
+            displayName: String(item.displayName || 'Student').trim().slice(0, 60) || 'Student',
+            updatedAtMs: Number(item.updatedAtMs) || Date.now(),
+          }));
+        if (clean.length > 0) return clean;
+      }
     }
+  } catch {
+    // Ignore storage errors.
+  }
+  return [{ id: LOCAL_STUDENT_UID, displayName: 'Student', updatedAtMs: Date.now() }];
+}
+
+function writeProfilesIndex(profiles: LocalProfileSummary[]): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(PROFILES_INDEX_KEY, JSON.stringify(profiles.slice(0, 12)));
+  } catch {
+    // Ignore quota errors.
   }
 }
 
-void testConnection();
+export function listLocalProfiles(): LocalProfileSummary[] {
+  return readProfilesIndex();
+}
+
+export function switchLocalProfile(profileId: string): StudentProfileDoc {
+  const safeId = /^[a-zA-Z0-9_-]{1,64}$/.test(profileId) ? profileId : LOCAL_STUDENT_UID;
+  if (typeof window !== 'undefined') {
+    try {
+      window.localStorage.setItem(ACTIVE_PROFILE_KEY, safeId);
+    } catch {
+      // Ignore storage errors.
+    }
+  }
+  return getOrCreateLocalProfile();
+}
+
+export function createLocalProfile(displayName: string): StudentProfileDoc {
+  const safeName = displayName.trim().slice(0, 60) || 'Student';
+  const id = makeId('stu');
+  const now = Date.now();
+  const profiles = readProfilesIndex();
+  writeProfilesIndex([...profiles, { id, displayName: safeName, updatedAtMs: now }]);
+  if (typeof window !== 'undefined') {
+    try {
+      window.localStorage.setItem(ACTIVE_PROFILE_KEY, id);
+    } catch {
+      // Ignore storage errors.
+    }
+  }
+  const workspace = createDefaultWorkspace(id, safeName);
+  writeWorkspace(workspace);
+  return toProfileDoc(workspace.profile);
+}
+
+export function deleteLocalProfile(profileId: string): StudentProfileDoc {
+  const safeId = profileId.trim();
+  const remaining = readProfilesIndex().filter((p) => p.id !== safeId);
+  const nextList =
+    remaining.length > 0
+      ? remaining
+      : [{ id: LOCAL_STUDENT_UID, displayName: 'Student', updatedAtMs: Date.now() }];
+  writeProfilesIndex(nextList);
+  if (typeof window !== 'undefined') {
+    try {
+      window.localStorage.removeItem(storageKeyForProfile(safeId));
+      if (getActiveLocalProfileId() === safeId) {
+        window.localStorage.setItem(ACTIVE_PROFILE_KEY, nextList[0].id);
+      }
+    } catch {
+      // Ignore storage errors.
+    }
+  }
+  return getOrCreateLocalProfile();
+}
+
+export function clearActiveLocalWorkspace(): StudentProfileDoc {
+  const activeId = getActiveLocalProfileId();
+  const existingName = readWorkspace().profile.displayName || 'Student';
+  const fresh = createDefaultWorkspace(activeId, existingName);
+  writeWorkspace(fresh);
+  return toProfileDoc(fresh.profile);
+}
+
+export interface LocalTimestamp {
+  seconds: number;
+  nanoseconds: number;
+  toMillis: () => number;
+  toDate: () => Date;
+}
+
+function makeTimestamp(ms: number = Date.now()): LocalTimestamp {
+  const safeMs = Number.isFinite(ms) ? ms : Date.now();
+  return {
+    seconds: Math.floor(safeMs / 1000),
+    nanoseconds: Math.floor((safeMs % 1000) * 1_000_000),
+    toMillis: () => safeMs,
+    toDate: () => new Date(safeMs),
+  };
+}
+
+function hydrateTimestamp(value: unknown): LocalTimestamp | null {
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    return makeTimestamp(value);
+  }
+  if (typeof value === 'string') {
+    const parsed = Date.parse(value);
+    if (Number.isFinite(parsed)) return makeTimestamp(parsed);
+  }
+  if (value && typeof value === 'object' && 'seconds' in value) {
+    const seconds = Number((value as { seconds?: unknown }).seconds);
+    if (Number.isFinite(seconds)) return makeTimestamp(seconds * 1000);
+  }
+  return null;
+}
+
+function makeId(prefix: string): string {
+  const random =
+    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID().slice(0, 12)
+      : Math.random().toString(36).slice(2, 14);
+  return `${prefix}_${Date.now().toString(36)}_${random}`;
+}
+
+export interface CustomSubjectRecord {
+  id: string;
+  name: string;
+  shortName: string;
+  description: string;
+  topics: string[];
+  accentColor: string;
+  createdAtMs: number;
+}
 
 export interface StudentProfileDoc {
   uid: string;
   displayName: string;
-  email: string;
   photoURL?: string;
   selectedSubjectId: string;
+  selectedSubjectIds?: string[];
+  customSubjects?: CustomSubjectRecord[];
+  completedTopics?: Record<string, string[]>;
   learningGoal: string;
   preferredLanguage?: AppLanguage;
+  educationLevel?: EducationLevel;
+  courseLabel?: string;
+  avatarEmoji?: string;
+  dailyGoalMinutes?: number;
+  companionEnabled?: boolean;
   streakDays: number;
   totalStudyMinutes: number;
-  createdAt: Timestamp | null;
-  updatedAt: Timestamp | null;
+  createdAt: LocalTimestamp | null;
+  updatedAt: LocalTimestamp | null;
 }
 
 export interface TutorMessageDoc {
@@ -129,7 +217,7 @@ export interface TutorMessageDoc {
   content: string;
   topic?: string;
   language?: AppLanguage;
-  createdAt: Timestamp | null;
+  createdAt: LocalTimestamp | null;
 }
 
 export interface QuizAttemptDoc {
@@ -147,7 +235,7 @@ export interface QuizAttemptDoc {
   weaknesses: string[];
   aiFeedback: string;
   language?: AppLanguage;
-  createdAt: Timestamp | null;
+  createdAt: LocalTimestamp | null;
 }
 
 export interface StudyPlanDoc {
@@ -161,8 +249,8 @@ export interface StudyPlanDoc {
   estimatedMinutes: number;
   status: StudyPlanStatus;
   actionSteps: string[];
-  createdAt: Timestamp | null;
-  updatedAt: Timestamp | null;
+  createdAt: LocalTimestamp | null;
+  updatedAt: LocalTimestamp | null;
 }
 
 export interface GeneratedContentDoc {
@@ -176,7 +264,7 @@ export interface GeneratedContentDoc {
   difficulty: DifficultyLevel;
   language: AppLanguage;
   body: string;
-  createdAt: Timestamp | null;
+  createdAt: LocalTimestamp | null;
 }
 
 export interface VisualLessonDoc {
@@ -191,7 +279,7 @@ export interface VisualLessonDoc {
   keyFormulaOrRule?: string;
   workedExample: string;
   nodes: VisualDiagramNode[];
-  createdAt: Timestamp | null;
+  createdAt: LocalTimestamp | null;
 }
 
 export interface RoadmapMilestoneDoc {
@@ -207,15 +295,8 @@ export interface RoadmapMilestoneDoc {
   targetMastery: number;
   language: AppLanguage;
   status: StudyPlanStatus;
-  createdAt: Timestamp | null;
-  updatedAt: Timestamp | null;
-}
-
-export interface TeacherStudentReport {
-  profile: StudentProfileDoc;
-  attempts: QuizAttemptDoc[];
-  plans: StudyPlanDoc[];
-  roadmaps: RoadmapMilestoneDoc[];
+  createdAt: LocalTimestamp | null;
+  updatedAt: LocalTimestamp | null;
 }
 
 export interface DocumentRecordDoc {
@@ -230,48 +311,138 @@ export interface DocumentRecordDoc {
   title: string;
   output: string;
   language: AppLanguage;
-  createdAt: Timestamp | null;
+  createdAt: LocalTimestamp | null;
+}
+
+interface StoredWorkspace {
+  profile: Omit<StudentProfileDoc, 'createdAt' | 'updatedAt'> & {
+    createdAtMs: number;
+    updatedAtMs: number;
+  };
+  tutorMessages: Array<Omit<TutorMessageDoc, 'createdAt'> & { createdAtMs: number }>;
+  quizAttempts: Array<Omit<QuizAttemptDoc, 'createdAt'> & { createdAtMs: number }>;
+  studyPlans: Array<
+    Omit<StudyPlanDoc, 'createdAt' | 'updatedAt'> & {
+      createdAtMs: number;
+      updatedAtMs: number;
+    }
+  >;
+  generatedContent: Array<Omit<GeneratedContentDoc, 'createdAt'> & { createdAtMs: number }>;
+  visualLessons: Array<Omit<VisualLessonDoc, 'createdAt'> & { createdAtMs: number }>;
+  roadmaps: Array<
+    Omit<RoadmapMilestoneDoc, 'createdAt' | 'updatedAt'> & {
+      createdAtMs: number;
+      updatedAtMs: number;
+    }
+  >;
+  documents: Array<Omit<DocumentRecordDoc, 'createdAt'> & { createdAtMs: number }>;
 }
 
 function clampString(value: string, maxLen: number): string {
   return value.trim().slice(0, maxLen);
 }
 
-export async function signInWithGoogle(): Promise<User> {
-  const credential = await signInWithPopup(auth, googleProvider);
-  return credential.user;
+function createDefaultWorkspace(
+  profileId: string = LOCAL_STUDENT_UID,
+  displayName: string = 'Student',
+): StoredWorkspace {
+  const now = Date.now();
+  return {
+    profile: {
+      uid: profileId || LOCAL_STUDENT_UID,
+      displayName: clampString(displayName, 60) || 'Student',
+      selectedSubjectId: 'mathematics',
+      customSubjects: [],
+      completedTopics: {},
+      learningGoal: 'Build strong conceptual mastery through daily practice.',
+      preferredLanguage: 'en',
+      educationLevel: 'college',
+      courseLabel: '',
+      avatarEmoji: 'mascot',
+      dailyGoalMinutes: 30,
+      companionEnabled: true,
+      streakDays: 1,
+      totalStudyMinutes: 0,
+      createdAtMs: now,
+      updatedAtMs: now,
+    },
+    tutorMessages: [],
+    quizAttempts: [],
+    studyPlans: [],
+    generatedContent: [],
+    visualLessons: [],
+    roadmaps: [],
+    documents: [],
+  };
 }
 
-export async function signOutStudent(): Promise<void> {
-  await signOut(auth);
-}
-
-export async function checkIsTeacher(user: User): Promise<boolean> {
-  if (user.emailVerified && user.email === TEACHER_BOOTSTRAP_EMAIL) {
-    return true;
-  }
+function readWorkspace(): StoredWorkspace {
+  const activeId = getActiveLocalProfileId();
+  if (typeof window === 'undefined') return createDefaultWorkspace(activeId);
   try {
-    const snap = await getDoc(doc(db, 'teachers', user.uid));
-    return snap.exists();
+    const raw = window.localStorage.getItem(storageKeyForProfile(activeId));
+    if (!raw) {
+      const indexEntry = readProfilesIndex().find((p) => p.id === activeId);
+      return createDefaultWorkspace(activeId, indexEntry?.displayName || 'Student');
+    }
+    const parsed = JSON.parse(raw) as Partial<StoredWorkspace>;
+    const defaults = createDefaultWorkspace(activeId);
+    return {
+      profile: parsed.profile
+        ? {
+            ...defaults.profile,
+            ...parsed.profile,
+            uid: activeId,
+            createdAtMs: Number(parsed.profile.createdAtMs) || defaults.profile.createdAtMs,
+            updatedAtMs: Number(parsed.profile.updatedAtMs) || defaults.profile.updatedAtMs,
+          }
+        : defaults.profile,
+      tutorMessages: Array.isArray(parsed.tutorMessages) ? parsed.tutorMessages : [],
+      quizAttempts: Array.isArray(parsed.quizAttempts) ? parsed.quizAttempts : [],
+      studyPlans: Array.isArray(parsed.studyPlans) ? parsed.studyPlans : [],
+      generatedContent: Array.isArray(parsed.generatedContent) ? parsed.generatedContent : [],
+      visualLessons: Array.isArray(parsed.visualLessons) ? parsed.visualLessons : [],
+      roadmaps: Array.isArray(parsed.roadmaps) ? parsed.roadmaps : [],
+      documents: Array.isArray(parsed.documents) ? parsed.documents : [],
+    };
   } catch {
-    return false;
+    return createDefaultWorkspace(activeId);
   }
+}
+
+function writeWorkspace(workspace: StoredWorkspace): void {
+  if (typeof window === 'undefined') return;
+  const activeId = getActiveLocalProfileId();
+  try {
+    window.localStorage.setItem(storageKeyForProfile(activeId), JSON.stringify(workspace));
+  } catch {
+    // Gracefully ignore storage quota issues so the app remains interactive.
+  }
+}
+
+function toProfileDoc(stored: StoredWorkspace['profile']): StudentProfileDoc {
+  const { createdAtMs, updatedAtMs, ...rest } = stored;
+  return {
+    ...rest,
+    createdAt: hydrateTimestamp(createdAtMs) ?? makeTimestamp(),
+    updatedAt: hydrateTimestamp(updatedAtMs) ?? makeTimestamp(),
+  };
+}
+
+export function getOrCreateLocalProfile(): StudentProfileDoc {
+  const workspace = readWorkspace();
+  writeWorkspace(workspace);
+  return toProfileDoc(workspace.profile);
 }
 
 export async function loadExistingStudentProfile(
-  userId: string,
+  _userId: string = LOCAL_STUDENT_UID,
 ): Promise<StudentProfileDoc | null> {
-  const path = `users/${userId}`;
-  try {
-    const snap = await getDoc(doc(db, 'users', userId));
-    return snap.exists() ? (snap.data() as StudentProfileDoc) : null;
-  } catch (error) {
-    handleFirestoreError(error, OperationType.GET, path);
-  }
+  return getOrCreateLocalProfile();
 }
 
 export async function ensureStudentProfile(
-  user: User,
+  _user?: unknown,
   profileTemplate?: {
     displayName?: string;
     selectedSubjectId?: string;
@@ -279,140 +450,231 @@ export async function ensureStudentProfile(
     preferredLanguage?: AppLanguage;
   },
 ): Promise<StudentProfileDoc> {
-  const path = `users/${user.uid}`;
-  const profileRef = doc(db, 'users', user.uid);
-
-  try {
-    const snap = await getDoc(profileRef);
-    if (snap.exists()) {
-      return snap.data() as StudentProfileDoc;
+  const workspace = readWorkspace();
+  if (profileTemplate) {
+    if (profileTemplate.displayName) {
+      workspace.profile.displayName = clampString(profileTemplate.displayName, 100) || 'Student';
     }
-
-    const displayName =
-      clampString(profileTemplate?.displayName || user.displayName || 'Student', 100) ||
-      'Student';
-    const email = clampString(user.email || '', 200);
-    const payload: Record<string, unknown> = {
-      uid: user.uid,
-      displayName,
-      email,
-      selectedSubjectId: clampString(profileTemplate?.selectedSubjectId || 'mathematics', 64),
-      learningGoal: clampString(
-        profileTemplate?.learningGoal ||
-          'Build strong conceptual mastery through daily practice.',
-        160,
-      ),
-      preferredLanguage: profileTemplate?.preferredLanguage || 'en',
-      streakDays: 1,
-      totalStudyMinutes: 0,
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    };
-    if (user.photoURL && user.photoURL.length <= 500) {
-      payload.photoURL = user.photoURL;
+    if (profileTemplate.selectedSubjectId) {
+      workspace.profile.selectedSubjectId = clampString(profileTemplate.selectedSubjectId, 64);
     }
-
-    await setDoc(profileRef, payload);
-    const createdSnap = await getDoc(profileRef);
-    return createdSnap.data() as StudentProfileDoc;
-  } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, path);
+    if (profileTemplate.learningGoal) {
+      workspace.profile.learningGoal = clampString(profileTemplate.learningGoal, 160);
+    }
+    if (profileTemplate.preferredLanguage) {
+      workspace.profile.preferredLanguage = profileTemplate.preferredLanguage;
+    }
+    workspace.profile.updatedAtMs = Date.now();
   }
+  writeWorkspace(workspace);
+  return toProfileDoc(workspace.profile);
 }
 
 export async function updateStudentPreferences(
-  userId: string,
+  _userId: string,
   updates: {
     selectedSubjectId?: string;
     learningGoal?: string;
     displayName?: string;
     preferredLanguage?: AppLanguage;
+    educationLevel?: EducationLevel;
+    courseLabel?: string;
+    avatarEmoji?: string;
+    dailyGoalMinutes?: number;
+    companionEnabled?: boolean;
   },
 ): Promise<void> {
-  const path = `users/${userId}`;
-  const payload: Record<string, unknown> = {
-    updatedAt: serverTimestamp(),
-  };
+  const workspace = readWorkspace();
   if (updates.selectedSubjectId !== undefined) {
-    payload.selectedSubjectId = clampString(updates.selectedSubjectId, 64);
+    workspace.profile.selectedSubjectId = clampString(updates.selectedSubjectId, 64);
   }
   if (updates.learningGoal !== undefined) {
-    payload.learningGoal = clampString(updates.learningGoal, 160);
+    workspace.profile.learningGoal = clampString(updates.learningGoal, 160);
   }
   if (updates.displayName !== undefined) {
-    const trimmed = clampString(updates.displayName, 100);
-    if (trimmed) payload.displayName = trimmed;
+    const trimmed = clampString(updates.displayName, 60);
+    if (trimmed) {
+      workspace.profile.displayName = trimmed;
+      const activeId = getActiveLocalProfileId();
+      const index = readProfilesIndex();
+      const exists = index.some((p) => p.id === activeId);
+      const nextIndex = exists
+        ? index.map((p) =>
+            p.id === activeId ? { ...p, displayName: trimmed, updatedAtMs: Date.now() } : p,
+          )
+        : [...index, { id: activeId, displayName: trimmed, updatedAtMs: Date.now() }];
+      writeProfilesIndex(nextIndex);
+    }
   }
   if (updates.preferredLanguage !== undefined) {
-    payload.preferredLanguage = updates.preferredLanguage;
+    workspace.profile.preferredLanguage = updates.preferredLanguage;
   }
-
-  try {
-    await updateDoc(doc(db, 'users', userId), payload);
-  } catch (error) {
-    handleFirestoreError(error, OperationType.UPDATE, path);
+  if (updates.educationLevel !== undefined) {
+    workspace.profile.educationLevel = updates.educationLevel;
   }
+  if (updates.courseLabel !== undefined) {
+    workspace.profile.courseLabel = clampString(updates.courseLabel, 80);
+  }
+  if (updates.avatarEmoji !== undefined) {
+    workspace.profile.avatarEmoji = clampString(updates.avatarEmoji, 16) || 'mascot';
+  }
+  if (updates.dailyGoalMinutes !== undefined) {
+    workspace.profile.dailyGoalMinutes = Math.min(240, Math.max(10, Math.round(updates.dailyGoalMinutes)));
+  }
+  if (updates.companionEnabled !== undefined) {
+    workspace.profile.companionEnabled = Boolean(updates.companionEnabled);
+  }
+  workspace.profile.updatedAtMs = Date.now();
+  writeWorkspace(workspace);
 }
 
 export async function logStudyProgress(
-  userId: string,
+  _userId: string,
   currentMinutes: number,
   currentStreak: number,
   addedMinutes: number,
 ): Promise<void> {
-  const path = `users/${userId}`;
+  const workspace = readWorkspace();
   const safeAdded = Math.max(1, Math.min(240, Math.round(addedMinutes)));
-  const nextMinutes = Math.min(1000000, Math.max(0, currentMinutes + safeAdded));
-  const nextStreak = Math.min(3650, Math.max(1, currentStreak));
-
-  try {
-    await updateDoc(doc(db, 'users', userId), {
-      totalStudyMinutes: nextMinutes,
-      streakDays: nextStreak,
-      updatedAt: serverTimestamp(),
-    });
-  } catch (error) {
-    handleFirestoreError(error, OperationType.UPDATE, path);
-  }
+  workspace.profile.totalStudyMinutes = Math.min(
+    1_000_000,
+    Math.max(0, currentMinutes + safeAdded),
+  );
+  workspace.profile.streakDays = Math.min(3650, Math.max(1, currentStreak));
+  workspace.profile.updatedAtMs = Date.now();
+  writeWorkspace(workspace);
 }
 
+export async function toggleTopicCompleted(
+  _userId: string,
+  subjectId: string,
+  topic: string,
+): Promise<Record<string, string[]>> {
+  const workspace = readWorkspace();
+  const currentMap: Record<string, string[]> = { ...(workspace.profile.completedTopics ?? {}) };
+  const safeSubject = clampString(subjectId, 64);
+  const safeTopic = clampString(topic, 120);
+  if (!safeSubject || !safeTopic) return currentMap;
+
+  const list = Array.isArray(currentMap[safeSubject]) ? [...currentMap[safeSubject]] : [];
+  const existingIdx = list.findIndex((t) => t.trim().toLowerCase() === safeTopic.toLowerCase());
+  if (existingIdx >= 0) {
+    list.splice(existingIdx, 1);
+  } else {
+    list.push(safeTopic);
+  }
+  currentMap[safeSubject] = list.slice(0, 80);
+  workspace.profile.completedTopics = currentMap;
+  workspace.profile.updatedAtMs = Date.now();
+  writeWorkspace(workspace);
+  return currentMap;
+}
+
+export async function setSelectedSubjectIds(
+  _userId: string,
+  subjectIds: string[],
+): Promise<string[]> {
+  const workspace = readWorkspace();
+  const clean = Array.from(
+    new Set(
+      subjectIds
+        .map((id) => clampString(id, 64))
+        .filter(Boolean),
+    ),
+  ).slice(0, 24);
+  workspace.profile.selectedSubjectIds = clean;
+  if (clean.length > 0 && !clean.includes(workspace.profile.selectedSubjectId)) {
+    workspace.profile.selectedSubjectId = clean[0];
+  }
+  workspace.profile.updatedAtMs = Date.now();
+  writeWorkspace(workspace);
+  return clean;
+}
+
+export async function addCustomSubject(
+  _userId: string,
+  input: {
+    name: string;
+    shortName?: string;
+    description?: string;
+    topics: string[];
+    accentColor?: string;
+  },
+): Promise<{ customSubjects: CustomSubjectRecord[]; selectedSubjectIds?: string[]; created: CustomSubjectRecord }> {
+  const workspace = readWorkspace();
+  const cleanName = clampString(input.name, 60);
+  const cleanTopics = Array.from(
+    new Set(
+      input.topics
+        .map((t) => clampString(t, 80))
+        .filter(Boolean),
+    ),
+  ).slice(0, 12);
+  const created: CustomSubjectRecord = {
+    id: makeId('subj'),
+    name: cleanName,
+    shortName: clampString(input.shortName || cleanName, 14) || cleanName.slice(0, 14),
+    description: clampString(
+      input.description || `Custom learning path covering ${cleanTopics.slice(0, 3).join(', ')}.`,
+      200,
+    ),
+    topics: cleanTopics.length > 0 ? cleanTopics : ['Foundations', 'Core Concepts', 'Revision'],
+    accentColor: /^#[0-9a-fA-F]{6}$/.test(input.accentColor || '') ? input.accentColor! : '#4f46e5',
+    createdAtMs: Date.now(),
+  };
+  const nextCustom = [...(workspace.profile.customSubjects ?? []), created].slice(0, 16);
+  workspace.profile.customSubjects = nextCustom;
+  if (workspace.profile.selectedSubjectIds) {
+    workspace.profile.selectedSubjectIds = Array.from(
+      new Set([...workspace.profile.selectedSubjectIds, created.id]),
+    );
+  }
+  workspace.profile.updatedAtMs = Date.now();
+  writeWorkspace(workspace);
+  return {
+    customSubjects: nextCustom,
+    selectedSubjectIds: workspace.profile.selectedSubjectIds,
+    created,
+  };
+}
+
+export async function removeCustomSubject(
+  _userId: string,
+  subjectId: string,
+): Promise<{ customSubjects: CustomSubjectRecord[]; selectedSubjectIds?: string[] }> {
+  const workspace = readWorkspace();
+  const nextCustom = (workspace.profile.customSubjects ?? []).filter((s) => s.id !== subjectId);
+  workspace.profile.customSubjects = nextCustom;
+  if (workspace.profile.selectedSubjectIds) {
+    workspace.profile.selectedSubjectIds = workspace.profile.selectedSubjectIds.filter(
+      (id) => id !== subjectId,
+    );
+  }
+  if (workspace.profile.selectedSubjectId === subjectId) {
+    workspace.profile.selectedSubjectId = 'mathematics';
+  }
+  workspace.profile.updatedAtMs = Date.now();
+  writeWorkspace(workspace);
+  return {
+    customSubjects: nextCustom,
+    selectedSubjectIds: workspace.profile.selectedSubjectIds,
+  };
+}
+
+// Tutor Messages CRUD
 export async function loadTutorMessages(
-  userId: string,
+  _userId: string,
   subjectId: string,
 ): Promise<TutorMessageDoc[]> {
-  const path = `users/${userId}/tutorMessages`;
-  try {
-    const q = query(
-      collection(db, 'users', userId, 'tutorMessages'),
-      where('ownerId', '==', userId),
-      where('subjectId', '==', subjectId),
-      orderBy('createdAt', 'asc'),
-      limit(60),
-    );
-    const snap = await getDocs(q);
-    return snap.docs.map((d) => ({
-      id: d.id,
-      ...(d.data() as Omit<TutorMessageDoc, 'id'>),
+  const workspace = readWorkspace();
+  return workspace.tutorMessages
+    .filter((m) => m.subjectId === subjectId)
+    .sort((a, b) => a.createdAtMs - b.createdAtMs)
+    .slice(-60)
+    .map(({ createdAtMs, ...rest }) => ({
+      ...rest,
+      createdAt: makeTimestamp(createdAtMs),
     }));
-  } catch {
-    try {
-      const qFallback = query(
-        collection(db, 'users', userId, 'tutorMessages'),
-        where('ownerId', '==', userId),
-        limit(100),
-      );
-      const snap = await getDocs(qFallback);
-      return snap.docs
-        .map((d) => ({
-          id: d.id,
-          ...(d.data() as Omit<TutorMessageDoc, 'id'>),
-        }))
-        .filter((msg) => msg.subjectId === subjectId)
-        .sort((a, b) => (a.createdAt?.toMillis() ?? 0) - (b.createdAt?.toMillis() ?? 0));
-    } catch (innerError) {
-      handleFirestoreError(innerError, OperationType.LIST, path);
-    }
-  }
 }
 
 export async function saveTutorMessage(
@@ -425,83 +687,43 @@ export async function saveTutorMessage(
     language?: AppLanguage;
   },
 ): Promise<TutorMessageDoc> {
-  const path = `users/${userId}/tutorMessages`;
-  const payload: Record<string, unknown> = {
-    ownerId: userId,
+  const workspace = readWorkspace();
+  const now = Date.now();
+  const record = {
+    id: makeId('msg'),
+    ownerId: userId || LOCAL_STUDENT_UID,
     subjectId: clampString(input.subjectId, 64),
     role: input.role,
     content: clampString(input.content, 12000),
-    createdAt: serverTimestamp(),
+    ...(input.topic && input.topic.trim() ? { topic: clampString(input.topic, 120) } : {}),
+    ...(input.language ? { language: input.language } : {}),
+    createdAtMs: now,
   };
-  if (input.topic && input.topic.trim()) {
-    payload.topic = clampString(input.topic, 120);
-  }
-  if (input.language) {
-    payload.language = input.language;
-  }
-
-  try {
-    const ref = await addDoc(collection(db, 'users', userId, 'tutorMessages'), payload);
-    const snap = await getDoc(ref);
-    return {
-      id: ref.id,
-      ...(snap.data() as Omit<TutorMessageDoc, 'id'>),
-    };
-  } catch (error) {
-    handleFirestoreError(error, OperationType.CREATE, path);
-  }
+  workspace.tutorMessages = [...workspace.tutorMessages, record].slice(-300);
+  writeWorkspace(workspace);
+  const { createdAtMs, ...rest } = record;
+  return { ...rest, createdAt: makeTimestamp(createdAtMs) };
 }
 
 export async function clearSubjectTutorMessages(
-  userId: string,
+  _userId: string,
   subjectId: string,
 ): Promise<void> {
-  const path = `users/${userId}/tutorMessages`;
-  try {
-    const messages = await loadTutorMessages(userId, subjectId);
-    if (messages.length === 0) return;
-    const batch = writeBatch(db);
-    messages.slice(0, 400).forEach((m) => {
-      batch.delete(doc(db, 'users', userId, 'tutorMessages', m.id));
-    });
-    await batch.commit();
-  } catch (error) {
-    handleFirestoreError(error, OperationType.DELETE, path);
-  }
+  const workspace = readWorkspace();
+  workspace.tutorMessages = workspace.tutorMessages.filter((m) => m.subjectId !== subjectId);
+  writeWorkspace(workspace);
 }
 
-export async function loadQuizAttempts(userId: string): Promise<QuizAttemptDoc[]> {
-  const path = `users/${userId}/quizAttempts`;
-  try {
-    const q = query(
-      collection(db, 'users', userId, 'quizAttempts'),
-      where('ownerId', '==', userId),
-      orderBy('createdAt', 'desc'),
-      limit(50),
-    );
-    const snap = await getDocs(q);
-    return snap.docs.map((d) => ({
-      id: d.id,
-      ...(d.data() as Omit<QuizAttemptDoc, 'id'>),
+// Quiz Attempts CRUD
+export async function loadQuizAttempts(_userId: string): Promise<QuizAttemptDoc[]> {
+  const workspace = readWorkspace();
+  return workspace.quizAttempts
+    .sort((a, b) => b.createdAtMs - a.createdAtMs)
+    .slice(0, 50)
+    .map(({ createdAtMs, ...rest }) => ({
+      ...rest,
+      createdAt: makeTimestamp(createdAtMs),
     }));
-  } catch {
-    try {
-      const qFallback = query(
-        collection(db, 'users', userId, 'quizAttempts'),
-        where('ownerId', '==', userId),
-        limit(50),
-      );
-      const snap = await getDocs(qFallback);
-      return snap.docs
-        .map((d) => ({
-          id: d.id,
-          ...(d.data() as Omit<QuizAttemptDoc, 'id'>),
-        }))
-        .sort((a, b) => (b.createdAt?.toMillis() ?? 0) - (a.createdAt?.toMillis() ?? 0));
-    } catch (innerError) {
-      handleFirestoreError(innerError, OperationType.LIST, path);
-    }
-  }
 }
 
 export async function saveQuizAttempt(
@@ -521,11 +743,13 @@ export async function saveQuizAttempt(
     language?: AppLanguage;
   },
 ): Promise<QuizAttemptDoc> {
-  const path = `users/${userId}/quizAttempts`;
+  const workspace = readWorkspace();
+  const now = Date.now();
   const totalQuestions = Math.min(20, Math.max(1, Math.round(input.totalQuestions)));
   const correctCount = Math.min(totalQuestions, Math.max(0, Math.round(input.correctCount)));
-  const payload: Record<string, unknown> = {
-    ownerId: userId,
+  const record = {
+    id: makeId('quiz'),
+    ownerId: userId || LOCAL_STUDENT_UID,
     subjectId: clampString(input.subjectId, 64),
     subjectName: clampString(input.subjectName, 80),
     topic: clampString(input.topic, 120),
@@ -537,65 +761,32 @@ export async function saveQuizAttempt(
     strengths: input.strengths.slice(0, 10).map((s) => clampString(s, 300)).filter(Boolean),
     weaknesses: input.weaknesses.slice(0, 10).map((s) => clampString(s, 300)).filter(Boolean),
     aiFeedback: clampString(input.aiFeedback, 4000),
-    createdAt: serverTimestamp(),
+    ...(input.language ? { language: input.language } : {}),
+    createdAtMs: now,
   };
-  if (input.language) {
-    payload.language = input.language;
-  }
-
-  try {
-    const ref = await addDoc(collection(db, 'users', userId, 'quizAttempts'), payload);
-    const snap = await getDoc(ref);
-    return {
-      id: ref.id,
-      ...(snap.data() as Omit<QuizAttemptDoc, 'id'>),
-    };
-  } catch (error) {
-    handleFirestoreError(error, OperationType.CREATE, path);
-  }
+  workspace.quizAttempts = [record, ...workspace.quizAttempts].slice(0, 100);
+  writeWorkspace(workspace);
+  const { createdAtMs, ...rest } = record;
+  return { ...rest, createdAt: makeTimestamp(createdAtMs) };
 }
 
-export async function deleteQuizAttempt(userId: string, attemptId: string): Promise<void> {
-  const path = `users/${userId}/quizAttempts/${attemptId}`;
-  try {
-    await deleteDoc(doc(db, 'users', userId, 'quizAttempts', attemptId));
-  } catch (error) {
-    handleFirestoreError(error, OperationType.DELETE, path);
-  }
+export async function deleteQuizAttempt(_userId: string, attemptId: string): Promise<void> {
+  const workspace = readWorkspace();
+  workspace.quizAttempts = workspace.quizAttempts.filter((a) => a.id !== attemptId);
+  writeWorkspace(workspace);
 }
 
-export async function loadStudyPlans(userId: string): Promise<StudyPlanDoc[]> {
-  const path = `users/${userId}/studyPlans`;
-  try {
-    const q = query(
-      collection(db, 'users', userId, 'studyPlans'),
-      where('ownerId', '==', userId),
-      orderBy('createdAt', 'desc'),
-      limit(30),
-    );
-    const snap = await getDocs(q);
-    return snap.docs.map((d) => ({
-      id: d.id,
-      ...(d.data() as Omit<StudyPlanDoc, 'id'>),
+// Study Plans CRUD
+export async function loadStudyPlans(_userId: string): Promise<StudyPlanDoc[]> {
+  const workspace = readWorkspace();
+  return workspace.studyPlans
+    .sort((a, b) => b.createdAtMs - a.createdAtMs)
+    .slice(0, 30)
+    .map(({ createdAtMs, updatedAtMs, ...rest }) => ({
+      ...rest,
+      createdAt: makeTimestamp(createdAtMs),
+      updatedAt: makeTimestamp(updatedAtMs),
     }));
-  } catch {
-    try {
-      const qFallback = query(
-        collection(db, 'users', userId, 'studyPlans'),
-        where('ownerId', '==', userId),
-        limit(30),
-      );
-      const snap = await getDocs(qFallback);
-      return snap.docs
-        .map((d) => ({
-          id: d.id,
-          ...(d.data() as Omit<StudyPlanDoc, 'id'>),
-        }))
-        .sort((a, b) => (b.createdAt?.toMillis() ?? 0) - (a.createdAt?.toMillis() ?? 0));
-    } catch (innerError) {
-      handleFirestoreError(innerError, OperationType.LIST, path);
-    }
-  }
 }
 
 export async function saveStudyPlanItem(
@@ -610,9 +801,11 @@ export async function saveStudyPlanItem(
     actionSteps: string[];
   },
 ): Promise<StudyPlanDoc> {
-  const path = `users/${userId}/studyPlans`;
-  const payload = {
-    ownerId: userId,
+  const workspace = readWorkspace();
+  const now = Date.now();
+  const record = {
+    id: makeId('plan'),
+    ownerId: userId || LOCAL_STUDENT_UID,
     subjectId: clampString(input.subjectId, 64),
     title: clampString(input.title, 160),
     focusArea: clampString(input.focusArea, 160),
@@ -621,66 +814,48 @@ export async function saveStudyPlanItem(
     estimatedMinutes: Math.min(300, Math.max(5, Math.round(input.estimatedMinutes))),
     status: 'pending' as StudyPlanStatus,
     actionSteps: input.actionSteps.slice(0, 8).map((s) => clampString(s, 300)).filter(Boolean),
-    createdAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
+    createdAtMs: now,
+    updatedAtMs: now,
   };
-
-  try {
-    const ref = await addDoc(collection(db, 'users', userId, 'studyPlans'), payload);
-    const snap = await getDoc(ref);
-    return {
-      id: ref.id,
-      ...(snap.data() as Omit<StudyPlanDoc, 'id'>),
-    };
-  } catch (error) {
-    handleFirestoreError(error, OperationType.CREATE, path);
-  }
+  workspace.studyPlans = [record, ...workspace.studyPlans].slice(0, 50);
+  writeWorkspace(workspace);
+  const { createdAtMs, updatedAtMs, ...rest } = record;
+  return {
+    ...rest,
+    createdAt: makeTimestamp(createdAtMs),
+    updatedAt: makeTimestamp(updatedAtMs),
+  };
 }
 
 export async function updateStudyPlanStatus(
-  userId: string,
+  _userId: string,
   planId: string,
   status: StudyPlanStatus,
 ): Promise<void> {
-  const path = `users/${userId}/studyPlans/${planId}`;
-  try {
-    await updateDoc(doc(db, 'users', userId, 'studyPlans', planId), {
-      status,
-      updatedAt: serverTimestamp(),
-    });
-  } catch (error) {
-    handleFirestoreError(error, OperationType.UPDATE, path);
-  }
+  const workspace = readWorkspace();
+  const now = Date.now();
+  workspace.studyPlans = workspace.studyPlans.map((p) =>
+    p.id === planId ? { ...p, status, updatedAtMs: now } : p,
+  );
+  writeWorkspace(workspace);
 }
 
-export async function deleteStudyPlanItem(userId: string, planId: string): Promise<void> {
-  const path = `users/${userId}/studyPlans/${planId}`;
-  try {
-    await deleteDoc(doc(db, 'users', userId, 'studyPlans', planId));
-  } catch (error) {
-    handleFirestoreError(error, OperationType.DELETE, path);
-  }
+export async function deleteStudyPlanItem(_userId: string, planId: string): Promise<void> {
+  const workspace = readWorkspace();
+  workspace.studyPlans = workspace.studyPlans.filter((p) => p.id !== planId);
+  writeWorkspace(workspace);
 }
 
 // Generative Content Library CRUD
-export async function loadGeneratedContent(userId: string): Promise<GeneratedContentDoc[]> {
-  const path = `users/${userId}/generatedContent`;
-  try {
-    const q = query(
-      collection(db, 'users', userId, 'generatedContent'),
-      where('ownerId', '==', userId),
-      limit(30),
-    );
-    const snap = await getDocs(q);
-    return snap.docs
-      .map((d) => ({
-        id: d.id,
-        ...(d.data() as Omit<GeneratedContentDoc, 'id'>),
-      }))
-      .sort((a, b) => (b.createdAt?.toMillis() ?? 0) - (a.createdAt?.toMillis() ?? 0));
-  } catch (error) {
-    handleFirestoreError(error, OperationType.LIST, path);
-  }
+export async function loadGeneratedContent(_userId: string): Promise<GeneratedContentDoc[]> {
+  const workspace = readWorkspace();
+  return workspace.generatedContent
+    .sort((a, b) => b.createdAtMs - a.createdAtMs)
+    .slice(0, 30)
+    .map(({ createdAtMs, ...rest }) => ({
+      ...rest,
+      createdAt: makeTimestamp(createdAtMs),
+    }));
 }
 
 export async function saveGeneratedContent(
@@ -696,9 +871,11 @@ export async function saveGeneratedContent(
     body: string;
   },
 ): Promise<GeneratedContentDoc> {
-  const path = `users/${userId}/generatedContent`;
-  const payload = {
-    ownerId: userId,
+  const workspace = readWorkspace();
+  const now = Date.now();
+  const record = {
+    id: makeId('content'),
+    ownerId: userId || LOCAL_STUDENT_UID,
     subjectId: clampString(input.subjectId, 64),
     subjectName: clampString(input.subjectName, 80),
     contentType: input.contentType,
@@ -707,49 +884,30 @@ export async function saveGeneratedContent(
     difficulty: input.difficulty,
     language: input.language,
     body: clampString(input.body, 24000),
-    createdAt: serverTimestamp(),
+    createdAtMs: now,
   };
-
-  try {
-    const ref = await addDoc(collection(db, 'users', userId, 'generatedContent'), payload);
-    const snap = await getDoc(ref);
-    return {
-      id: ref.id,
-      ...(snap.data() as Omit<GeneratedContentDoc, 'id'>),
-    };
-  } catch (error) {
-    handleFirestoreError(error, OperationType.CREATE, path);
-  }
+  workspace.generatedContent = [record, ...workspace.generatedContent].slice(0, 40);
+  writeWorkspace(workspace);
+  const { createdAtMs, ...rest } = record;
+  return { ...rest, createdAt: makeTimestamp(createdAtMs) };
 }
 
-export async function deleteGeneratedContent(userId: string, contentId: string): Promise<void> {
-  const path = `users/${userId}/generatedContent/${contentId}`;
-  try {
-    await deleteDoc(doc(db, 'users', userId, 'generatedContent', contentId));
-  } catch (error) {
-    handleFirestoreError(error, OperationType.DELETE, path);
-  }
+export async function deleteGeneratedContent(_userId: string, contentId: string): Promise<void> {
+  const workspace = readWorkspace();
+  workspace.generatedContent = workspace.generatedContent.filter((c) => c.id !== contentId);
+  writeWorkspace(workspace);
 }
 
 // Visual AI Lessons CRUD
-export async function loadVisualLessons(userId: string): Promise<VisualLessonDoc[]> {
-  const path = `users/${userId}/visualLessons`;
-  try {
-    const q = query(
-      collection(db, 'users', userId, 'visualLessons'),
-      where('ownerId', '==', userId),
-      limit(25),
-    );
-    const snap = await getDocs(q);
-    return snap.docs
-      .map((d) => ({
-        id: d.id,
-        ...(d.data() as Omit<VisualLessonDoc, 'id'>),
-      }))
-      .sort((a, b) => (b.createdAt?.toMillis() ?? 0) - (a.createdAt?.toMillis() ?? 0));
-  } catch (error) {
-    handleFirestoreError(error, OperationType.LIST, path);
-  }
+export async function loadVisualLessons(_userId: string): Promise<VisualLessonDoc[]> {
+  const workspace = readWorkspace();
+  return workspace.visualLessons
+    .sort((a, b) => b.createdAtMs - a.createdAtMs)
+    .slice(0, 25)
+    .map(({ createdAtMs, ...rest }) => ({
+      ...rest,
+      createdAt: makeTimestamp(createdAtMs),
+    }));
 }
 
 export async function saveVisualLesson(
@@ -766,63 +924,47 @@ export async function saveVisualLesson(
     nodes: VisualDiagramNode[];
   },
 ): Promise<VisualLessonDoc> {
-  const path = `users/${userId}/visualLessons`;
-  const payload: Record<string, unknown> = {
-    ownerId: userId,
+  const workspace = readWorkspace();
+  const now = Date.now();
+  const record = {
+    id: makeId('visual'),
+    ownerId: userId || LOCAL_STUDENT_UID,
     subjectId: clampString(input.subjectId, 64),
     topic: clampString(input.topic, 140),
     title: clampString(input.title, 180),
     language: input.language,
     simpleExplanation: clampString(input.simpleExplanation, 4000),
     analogy: clampString(input.analogy, 1500),
+    ...(input.keyFormulaOrRule && input.keyFormulaOrRule.trim()
+      ? { keyFormulaOrRule: clampString(input.keyFormulaOrRule, 500) }
+      : {}),
     workedExample: clampString(input.workedExample, 3000),
     nodes: input.nodes.slice(0, 8),
-    createdAt: serverTimestamp(),
+    createdAtMs: now,
   };
-  if (input.keyFormulaOrRule && input.keyFormulaOrRule.trim()) {
-    payload.keyFormulaOrRule = clampString(input.keyFormulaOrRule, 500);
-  }
-
-  try {
-    const ref = await addDoc(collection(db, 'users', userId, 'visualLessons'), payload);
-    const snap = await getDoc(ref);
-    return {
-      id: ref.id,
-      ...(snap.data() as Omit<VisualLessonDoc, 'id'>),
-    };
-  } catch (error) {
-    handleFirestoreError(error, OperationType.CREATE, path);
-  }
+  workspace.visualLessons = [record, ...workspace.visualLessons].slice(0, 30);
+  writeWorkspace(workspace);
+  const { createdAtMs, ...rest } = record;
+  return { ...rest, createdAt: makeTimestamp(createdAtMs) };
 }
 
-export async function deleteVisualLesson(userId: string, lessonId: string): Promise<void> {
-  const path = `users/${userId}/visualLessons/${lessonId}`;
-  try {
-    await deleteDoc(doc(db, 'users', userId, 'visualLessons', lessonId));
-  } catch (error) {
-    handleFirestoreError(error, OperationType.DELETE, path);
-  }
+export async function deleteVisualLesson(_userId: string, lessonId: string): Promise<void> {
+  const workspace = readWorkspace();
+  workspace.visualLessons = workspace.visualLessons.filter((l) => l.id !== lessonId);
+  writeWorkspace(workspace);
 }
 
 // Personalized Learning Roadmap CRUD
-export async function loadRoadmapMilestones(userId: string): Promise<RoadmapMilestoneDoc[]> {
-  const path = `users/${userId}/roadmaps`;
-  try {
-    const q = query(
-      collection(db, 'users', userId, 'roadmaps'),
-      where('ownerId', '==', userId),
-      limit(30),
-    );
-    const snap = await getDocs(q);
-    return snap.docs
-      .map((d) => ({
-        id: d.id,
-        ...(d.data() as Omit<RoadmapMilestoneDoc, 'id'>),
-      }))
-      .sort((a, b) => a.phaseNumber - b.phaseNumber);
-  } catch (error) {
-    handleFirestoreError(error, OperationType.LIST, path);
-  }
+export async function loadRoadmapMilestones(_userId: string): Promise<RoadmapMilestoneDoc[]> {
+  const workspace = readWorkspace();
+  return workspace.roadmaps
+    .sort((a, b) => a.phaseNumber - b.phaseNumber)
+    .slice(0, 30)
+    .map(({ createdAtMs, updatedAtMs, ...rest }) => ({
+      ...rest,
+      createdAt: makeTimestamp(createdAtMs),
+      updatedAt: makeTimestamp(updatedAtMs),
+    }));
 }
 
 export async function saveRoadmapMilestone(
@@ -839,9 +981,11 @@ export async function saveRoadmapMilestone(
     language: AppLanguage;
   },
 ): Promise<RoadmapMilestoneDoc> {
-  const path = `users/${userId}/roadmaps`;
-  const payload = {
-    ownerId: userId,
+  const workspace = readWorkspace();
+  const now = Date.now();
+  const record = {
+    id: makeId('roadmap'),
+    ownerId: userId || LOCAL_STUDENT_UID,
     subjectId: clampString(input.subjectId, 64),
     phaseNumber: Math.min(12, Math.max(1, Math.round(input.phaseNumber))),
     title: clampString(input.title, 160),
@@ -852,111 +996,48 @@ export async function saveRoadmapMilestone(
     targetMastery: Math.min(100, Math.max(50, Math.round(input.targetMastery))),
     language: input.language,
     status: 'pending' as StudyPlanStatus,
-    createdAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
+    createdAtMs: now,
+    updatedAtMs: now,
   };
-
-  try {
-    const ref = await addDoc(collection(db, 'users', userId, 'roadmaps'), payload);
-    const snap = await getDoc(ref);
-    return {
-      id: ref.id,
-      ...(snap.data() as Omit<RoadmapMilestoneDoc, 'id'>),
-    };
-  } catch (error) {
-    handleFirestoreError(error, OperationType.CREATE, path);
-  }
+  workspace.roadmaps = [...workspace.roadmaps, record].slice(-40);
+  writeWorkspace(workspace);
+  const { createdAtMs, updatedAtMs, ...rest } = record;
+  return {
+    ...rest,
+    createdAt: makeTimestamp(createdAtMs),
+    updatedAt: makeTimestamp(updatedAtMs),
+  };
 }
 
 export async function updateRoadmapMilestoneStatus(
-  userId: string,
+  _userId: string,
   roadmapId: string,
   status: StudyPlanStatus,
 ): Promise<void> {
-  const path = `users/${userId}/roadmaps/${roadmapId}`;
-  try {
-    await updateDoc(doc(db, 'users', userId, 'roadmaps', roadmapId), {
-      status,
-      updatedAt: serverTimestamp(),
-    });
-  } catch (error) {
-    handleFirestoreError(error, OperationType.UPDATE, path);
-  }
+  const workspace = readWorkspace();
+  const now = Date.now();
+  workspace.roadmaps = workspace.roadmaps.map((m) =>
+    m.id === roadmapId ? { ...m, status, updatedAtMs: now } : m,
+  );
+  writeWorkspace(workspace);
 }
 
-export async function deleteRoadmapMilestone(userId: string, roadmapId: string): Promise<void> {
-  const path = `users/${userId}/roadmaps/${roadmapId}`;
-  try {
-    await deleteDoc(doc(db, 'users', userId, 'roadmaps', roadmapId));
-  } catch (error) {
-    handleFirestoreError(error, OperationType.DELETE, path);
-  }
+export async function deleteRoadmapMilestone(_userId: string, roadmapId: string): Promise<void> {
+  const workspace = readWorkspace();
+  workspace.roadmaps = workspace.roadmaps.filter((m) => m.id !== roadmapId);
+  writeWorkspace(workspace);
 }
 
-// Teacher Dashboard: Load real student profiles & assessment reports (teacher-verified by Firestore rules)
-export async function loadTeacherReports(): Promise<TeacherStudentReport[]> {
-  const path = 'users';
-  try {
-    const usersSnap = await getDocs(query(collection(db, 'users'), limit(50)));
-    const profiles = usersSnap.docs.map((d) => d.data() as StudentProfileDoc);
-
-    const reports = await Promise.all(
-      profiles.map(async (profile) => {
-        const [attemptsSnap, plansSnap, roadmapSnap] = await Promise.all([
-          getDocs(query(collection(db, 'users', profile.uid, 'quizAttempts'), limit(40))).catch(
-            () => null,
-          ),
-          getDocs(query(collection(db, 'users', profile.uid, 'studyPlans'), limit(20))).catch(
-            () => null,
-          ),
-          getDocs(query(collection(db, 'users', profile.uid, 'roadmaps'), limit(20))).catch(
-            () => null,
-          ),
-        ]);
-
-        const attempts = attemptsSnap
-          ? attemptsSnap.docs
-              .map((d) => ({ id: d.id, ...(d.data() as Omit<QuizAttemptDoc, 'id'>) }))
-              .sort((a, b) => (b.createdAt?.toMillis() ?? 0) - (a.createdAt?.toMillis() ?? 0))
-          : [];
-        const plans = plansSnap
-          ? plansSnap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<StudyPlanDoc, 'id'>) }))
-          : [];
-        const roadmaps = roadmapSnap
-          ? roadmapSnap.docs
-              .map((d) => ({ id: d.id, ...(d.data() as Omit<RoadmapMilestoneDoc, 'id'>) }))
-              .sort((a, b) => a.phaseNumber - b.phaseNumber)
-          : [];
-
-        return { profile, attempts, plans, roadmaps };
-      }),
-    );
-
-    return reports.sort((a, b) => b.attempts.length - a.attempts.length);
-  } catch (error) {
-    handleFirestoreError(error, OperationType.LIST, path);
-  }
-}
-
-// Uploaded Document Metadata & Analysis History CRUD (owner-only, no binary blobs)
-export async function loadDocumentHistory(userId: string): Promise<DocumentRecordDoc[]> {
-  const path = `users/${userId}/documents`;
-  try {
-    const q = query(
-      collection(db, 'users', userId, 'documents'),
-      where('ownerId', '==', userId),
-      limit(30),
-    );
-    const snap = await getDocs(q);
-    return snap.docs
-      .map((d) => ({
-        id: d.id,
-        ...(d.data() as Omit<DocumentRecordDoc, 'id'>),
-      }))
-      .sort((a, b) => (b.createdAt?.toMillis() ?? 0) - (a.createdAt?.toMillis() ?? 0));
-  } catch (error) {
-    handleFirestoreError(error, OperationType.LIST, path);
-  }
+// Uploaded Document Metadata & Analysis History CRUD
+export async function loadDocumentHistory(_userId: string): Promise<DocumentRecordDoc[]> {
+  const workspace = readWorkspace();
+  return workspace.documents
+    .sort((a, b) => b.createdAtMs - a.createdAtMs)
+    .slice(0, 30)
+    .map(({ createdAtMs, ...rest }) => ({
+      ...rest,
+      createdAt: makeTimestamp(createdAtMs),
+    }));
 }
 
 export async function saveDocumentRecord(
@@ -973,9 +1054,11 @@ export async function saveDocumentRecord(
     language: AppLanguage;
   },
 ): Promise<DocumentRecordDoc> {
-  const path = `users/${userId}/documents`;
-  const payload = {
-    ownerId: userId,
+  const workspace = readWorkspace();
+  const now = Date.now();
+  const record = {
+    id: makeId('doc'),
+    ownerId: userId || LOCAL_STUDENT_UID,
     subjectId: clampString(input.subjectId, 64),
     subjectName: clampString(input.subjectName, 80),
     fileName: clampString(input.fileName, 160),
@@ -985,26 +1068,16 @@ export async function saveDocumentRecord(
     title: clampString(input.title, 180),
     output: clampString(input.output, 24000),
     language: input.language,
-    createdAt: serverTimestamp(),
+    createdAtMs: now,
   };
-
-  try {
-    const ref = await addDoc(collection(db, 'users', userId, 'documents'), payload);
-    const snap = await getDoc(ref);
-    return {
-      id: ref.id,
-      ...(snap.data() as Omit<DocumentRecordDoc, 'id'>),
-    };
-  } catch (error) {
-    handleFirestoreError(error, OperationType.CREATE, path);
-  }
+  workspace.documents = [record, ...workspace.documents].slice(0, 30);
+  writeWorkspace(workspace);
+  const { createdAtMs, ...rest } = record;
+  return { ...rest, createdAt: makeTimestamp(createdAtMs) };
 }
 
-export async function deleteDocumentRecord(userId: string, documentId: string): Promise<void> {
-  const path = `users/${userId}/documents/${documentId}`;
-  try {
-    await deleteDoc(doc(db, 'users', userId, 'documents', documentId));
-  } catch (error) {
-    handleFirestoreError(error, OperationType.DELETE, path);
-  }
+export async function deleteDocumentRecord(_userId: string, documentId: string): Promise<void> {
+  const workspace = readWorkspace();
+  workspace.documents = workspace.documents.filter((d) => d.id !== documentId);
+  writeWorkspace(workspace);
 }

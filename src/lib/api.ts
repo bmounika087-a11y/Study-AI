@@ -1,4 +1,3 @@
-import { auth } from './firebase';
 import type {
   AppLanguage,
   ContentType,
@@ -22,7 +21,6 @@ import { sanitizeTutorHistory } from '../shared/catalog';
 export interface BackendHealthResponse {
   ok: boolean;
   service: string;
-  authConfigured: boolean;
   aiConfigured: boolean;
 }
 
@@ -32,26 +30,6 @@ export interface SubjectCatalogItem {
   shortName: string;
   description: string;
   topics: string[];
-}
-
-export interface AuthUserResponse {
-  uid: string;
-  email: string;
-  emailVerified: boolean;
-  displayName: string;
-  isTeacher: boolean;
-  role: 'student' | 'teacher';
-}
-
-export interface StudentProfileTemplate {
-  uid: string;
-  displayName: string;
-  email: string;
-  selectedSubjectId: string;
-  learningGoal: string;
-  preferredLanguage: AppLanguage;
-  streakDays: number;
-  totalStudyMinutes: number;
 }
 
 export interface ProgressSummaryResponse {
@@ -77,27 +55,6 @@ export interface ValidatedDocumentRecord {
   language: AppLanguage;
 }
 
-async function authGet<T>(endpoint: string): Promise<T> {
-  const user = auth.currentUser;
-  if (!user) {
-    throw new Error('Please sign in to continue.');
-  }
-  const token = await user.getIdToken();
-
-  const response = await fetch(endpoint, {
-    method: 'GET',
-    headers: {
-      Authorization: `Bearer ${token}`,
-    },
-  });
-
-  const payload = (await response.json().catch(() => ({}))) as { error?: string } & T;
-  if (!response.ok) {
-    throw new Error(payload.error || 'Something went wrong. Please try again.');
-  }
-  return payload;
-}
-
 export async function checkBackendHealth(): Promise<BackendHealthResponse> {
   const response = await fetch('/api/health');
   const payload = (await response.json().catch(() => ({}))) as { error?: string } & BackendHealthResponse;
@@ -116,22 +73,11 @@ export async function fetchSubjectsCatalog(): Promise<{ subjects: SubjectCatalog
   return payload;
 }
 
-export async function fetchCurrentUser(): Promise<AuthUserResponse> {
-  return authGet('/api/auth/me');
-}
-
-async function authPost<T>(endpoint: string, body: unknown): Promise<T> {
-  const user = auth.currentUser;
-  if (!user) {
-    throw new Error('Please sign in to continue.');
-  }
-  const token = await user.getIdToken();
-
+async function apiPost<T>(endpoint: string, body: unknown): Promise<T> {
   const response = await fetch(endpoint, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      Authorization: `Bearer ${token}`,
     },
     body: JSON.stringify(body),
   });
@@ -152,7 +98,7 @@ export async function askTutor(input: {
   message: string;
   history: Array<{ role: 'user' | 'assistant'; content: string }>;
 }): Promise<{ reply: string }> {
-  return authPost('/api/tutor', {
+  return apiPost('/api/tutor', {
     ...input,
     history: sanitizeTutorHistory(input.history),
   });
@@ -166,7 +112,7 @@ export async function generateQuiz(input: {
   language?: AppLanguage;
   practiceMode?: 'standard' | 'weak_topic_boost';
 }): Promise<GeneratedQuiz> {
-  return authPost('/api/quiz/generate', input);
+  return apiPost('/api/quiz/generate', input);
 }
 
 export async function assessQuiz(input: {
@@ -177,7 +123,7 @@ export async function assessQuiz(input: {
   questions: QuizQuestion[];
   selectedAnswers: number[];
 }): Promise<QuizEvaluationResult> {
-  return authPost('/api/quiz/assess', input);
+  return apiPost('/api/quiz/assess', input);
 }
 
 export async function fetchStudyRecommendations(input: {
@@ -193,7 +139,7 @@ export async function fetchStudyRecommendations(input: {
     strengths: string[];
   }>;
 }): Promise<{ overallInsight: string; recommendations: GeneratedRecommendation[] }> {
-  return authPost('/api/recommendations', input);
+  return apiPost('/api/recommendations', input);
 }
 
 export async function generateVisualLesson(input: {
@@ -201,7 +147,7 @@ export async function generateVisualLesson(input: {
   topic: string;
   language: AppLanguage;
 }): Promise<GeneratedVisualLesson> {
-  return authPost('/api/visual-lesson', input);
+  return apiPost('/api/visual-lesson', input);
 }
 
 export async function generateStudyContent(input: {
@@ -211,7 +157,7 @@ export async function generateStudyContent(input: {
   difficulty: DifficultyLevel;
   language: AppLanguage;
 }): Promise<GeneratedContentResult> {
-  return authPost('/api/content/generate', input);
+  return apiPost('/api/content/generate', input);
 }
 
 export async function generateLearningRoadmap(input: {
@@ -224,7 +170,7 @@ export async function generateLearningRoadmap(input: {
     band: MasteryBand;
   }>;
 }): Promise<{ phases: GeneratedRoadmapPhase[] }> {
-  return authPost('/api/roadmap/generate', input);
+  return apiPost('/api/roadmap/generate', input);
 }
 
 export async function transcribeVoice(input: {
@@ -232,7 +178,7 @@ export async function transcribeVoice(input: {
   mimeType: string;
   language?: AppLanguage;
 }): Promise<{ transcript: string }> {
-  return authPost('/api/voice/transcribe', input);
+  return apiPost('/api/voice/transcribe', input);
 }
 
 export async function synthesizeVoice(input: {
@@ -240,7 +186,7 @@ export async function synthesizeVoice(input: {
   voice?: 'Kore' | 'Puck' | 'Charon' | 'Fenrir' | 'Zephyr';
   language?: AppLanguage;
 }): Promise<{ audioBase64: string; mimeType: string }> {
-  return authPost('/api/voice/speak', input);
+  return apiPost('/api/voice/speak', input);
 }
 
 export async function generateFlashcards(input: {
@@ -250,7 +196,7 @@ export async function generateFlashcards(input: {
   language: AppLanguage;
   mode?: 'standard' | 'weak_topic';
 }): Promise<GeneratedFlashcardDeck> {
-  return authPost('/api/flashcards', input);
+  return apiPost('/api/flashcards', input);
 }
 
 export async function analyzeDocument(input: {
@@ -263,36 +209,7 @@ export async function analyzeDocument(input: {
   question?: string;
   language: AppLanguage;
 }): Promise<DocumentAnalysisResult> {
-  return authPost('/api/documents/analyze', input);
-}
-
-export async function verifyAuthSession(): Promise<{
-  authenticated: boolean;
-  user: {
-    uid: string;
-    email: string;
-    emailVerified: boolean;
-    displayName: string;
-    role: 'student' | 'teacher';
-    isTeacher: boolean;
-  };
-  verifiedAt: string;
-}> {
-  return authPost('/api/auth/login', {});
-}
-
-export async function registerStudentSession(input: {
-  displayName?: string;
-  selectedSubjectId?: string;
-  learningGoal?: string;
-  preferredLanguage?: AppLanguage;
-}): Promise<{
-  registered: boolean;
-  profileTemplate: StudentProfileTemplate;
-  role: 'student' | 'teacher';
-  isTeacher: boolean;
-}> {
-  return authPost('/api/auth/register', input);
+  return apiPost('/api/documents/analyze', input);
 }
 
 export async function fetchProgressSummary(input: {
@@ -305,7 +222,7 @@ export async function fetchProgressSummary(input: {
   totalPlans?: number;
   completedPlans?: number;
 }): Promise<ProgressSummaryResponse> {
-  return authPost('/api/progress/summary', input);
+  return apiPost('/api/progress/summary', input);
 }
 
 export async function validateDocumentRecord(input: {
@@ -318,5 +235,5 @@ export async function validateDocumentRecord(input: {
   output: string;
   language: AppLanguage;
 }): Promise<{ record: ValidatedDocumentRecord }> {
-  return authPost('/api/documents/validate', input);
+  return apiPost('/api/documents/validate', input);
 }

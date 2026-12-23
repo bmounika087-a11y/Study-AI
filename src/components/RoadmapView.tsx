@@ -230,19 +230,23 @@ export function RoadmapView({
 
   return (
     <div className="space-y-6">
-      <div className="study-hero-roadmap relative overflow-hidden rounded-2xl p-6 sm:p-8 text-white shadow-lg shadow-emerald-950/15 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+      <div className="study-hero-roadmap relative overflow-hidden rounded-3xl p-6 sm:p-8 text-white shadow-lg shadow-indigo-950/15 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -top-12 -right-12 w-56 h-56 rounded-full bg-teal-300/20 blur-2xl"
+          className="pointer-events-none absolute -top-12 -right-12 w-56 h-56 rounded-full bg-sky-300/20 blur-2xl"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -bottom-16 left-10 w-44 h-44 rounded-full bg-indigo-300/20 blur-2xl"
         />
         <div className="relative z-10 space-y-2 max-w-2xl">
-          <p className="text-xs font-semibold text-emerald-100">
+          <p className="text-xs font-semibold text-sky-100">
             My Progress & Learning Journey
           </p>
           <h1 className="font-display text-2xl sm:text-3xl font-bold text-white tracking-tight">
             Personalized Learning Roadmap
           </h1>
-          <p className="text-sm text-emerald-50/95 leading-relaxed">
+          <p className="text-sm text-indigo-50/95 leading-relaxed">
             A 4-phase adaptive path in {subject.name} built from your quiz scores—with voice walkthroughs and syllabus upload support.
           </p>
         </div>
@@ -251,7 +255,7 @@ export function RoadmapView({
           <button
             type="button"
             onClick={() => onNavigate('documents')}
-            className="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl border border-white/30 bg-white/12 backdrop-blur-md text-white text-sm font-semibold hover:bg-white/20 transition-colors cursor-pointer whitespace-nowrap"
+            className="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl border border-white/30 bg-white/15 backdrop-blur-md text-white text-sm font-semibold hover:bg-white/25 transition-colors cursor-pointer whitespace-nowrap"
           >
             <FileUp className="w-4 h-4" />
             Upload Syllabus
@@ -261,7 +265,7 @@ export function RoadmapView({
             type="button"
             onClick={() => void handleGenerate()}
             disabled={generating}
-            className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-white text-emerald-900 text-sm font-bold shadow-md hover:bg-emerald-50 study-btn-lift disabled:opacity-60 cursor-pointer whitespace-nowrap"
+            className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-white text-indigo-900 text-sm font-bold shadow-md hover:bg-indigo-50 study-btn-lift disabled:opacity-60 cursor-pointer whitespace-nowrap"
           >
             {generating ? (
               <>
@@ -279,7 +283,7 @@ export function RoadmapView({
       </div>
 
       {milestones.length > 0 && (
-        <div className="bg-white/90 backdrop-blur-md border border-indigo-100/80 shadow-sm shadow-indigo-950/5 rounded-2xl p-6 space-y-6">
+        <div className="study-glass-card rounded-3xl p-6 sm:p-7 space-y-6">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="font-display text-lg font-bold text-slate-900">
@@ -395,14 +399,46 @@ export function RoadmapView({
           Loading roadmap...
         </div>
       ) : milestones.length === 0 ? (
-        <div className="bg-white border border-dashed border-slate-300 rounded-2xl p-10 text-center space-y-3">
-          <MapIcon className="w-8 h-8 text-indigo-300 mx-auto" />
-          <h2 className="font-display text-lg font-bold text-slate-900">
-            No learning roadmap yet
-          </h2>
-          <p className="text-sm text-slate-500 max-w-md mx-auto">
-            Create a personalized 4-phase study plan tailored to your {subject.name} goal, or upload a syllabus PDF to turn it directly into a roadmap.
-          </p>
+        <div className="study-glass-card rounded-3xl p-10 sm:p-12 text-center space-y-4">
+          <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-sky-100 to-indigo-100 text-indigo-600 flex items-center justify-center mx-auto shadow-xs">
+            <MapIcon className="w-7 h-7" />
+          </div>
+          <div className="space-y-1.5">
+            <h2 className="font-display text-lg font-bold text-slate-900">
+              No learning roadmap yet
+            </h2>
+            <p className="text-sm text-slate-500 max-w-md mx-auto leading-relaxed">
+              Create a personalized 4-phase study plan tailored to your {subject.name} goal, or upload a syllabus PDF to turn it directly into a roadmap.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+            <button
+              type="button"
+              onClick={() => void handleGenerate()}
+              disabled={generating}
+              className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl study-gradient-bg text-white text-sm font-semibold study-btn-lift disabled:opacity-60 cursor-pointer whitespace-nowrap"
+            >
+              {generating ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  Building Roadmap...
+                </>
+              ) : (
+                <>
+                  <MapIcon className="w-4 h-4" />
+                  Create 4-Phase Roadmap
+                </>
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate('documents')}
+              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-700 text-sm font-semibold hover:border-indigo-300 hover:text-indigo-700 transition-colors cursor-pointer whitespace-nowrap"
+            >
+              <FileUp className="w-4 h-4" />
+              Upload Syllabus
+            </button>
+          </div>
         </div>
       ) : (
         <div className="space-y-4">
@@ -417,8 +453,8 @@ export function RoadmapView({
                 initial={{ opacity: 0, y: 12 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: idx * 0.04 }}
-                className={`bg-white border rounded-2xl p-6 space-y-4 scroll-mt-24 ${
-                  isDone ? 'border-emerald-200 bg-emerald-50/15' : 'border-slate-200'
+                className={`study-glass-card study-card-hover rounded-3xl p-6 space-y-4 scroll-mt-24 ${
+                  isDone ? 'border-emerald-200 bg-emerald-50/35' : ''
                 }`}
               >
                 <div className="flex flex-wrap items-start justify-between gap-4">
@@ -477,7 +513,7 @@ export function RoadmapView({
                     <button
                       type="button"
                       onClick={() => void handleListenPhase(m)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-indigo-200 bg-indigo-50/70 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 cursor-pointer whitespace-nowrap"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-indigo-200 bg-indigo-50/70 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 transition-colors cursor-pointer whitespace-nowrap"
                     >
                       {isSpeaking ? (
                         <>
@@ -494,7 +530,7 @@ export function RoadmapView({
                     <button
                       type="button"
                       onClick={() => onNavigate('visual', firstTopic)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-700 hover:border-indigo-300 hover:text-indigo-700 cursor-pointer whitespace-nowrap"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:border-indigo-300 hover:text-indigo-700 transition-colors cursor-pointer whitespace-nowrap"
                     >
                       <Eye className="w-3.5 h-3.5" />
                       Learn visually
@@ -502,7 +538,7 @@ export function RoadmapView({
                     <button
                       type="button"
                       onClick={() => onNavigate('tutor', firstTopic)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-700 hover:border-indigo-300 hover:text-indigo-700 cursor-pointer whitespace-nowrap"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:border-indigo-300 hover:text-indigo-700 transition-colors cursor-pointer whitespace-nowrap"
                     >
                       <MessageSquareText className="w-3.5 h-3.5" />
                       Ask assistant
@@ -510,7 +546,7 @@ export function RoadmapView({
                     <button
                       type="button"
                       onClick={() => onNavigate('quiz', firstTopic)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-700 hover:border-indigo-300 hover:text-indigo-700 cursor-pointer whitespace-nowrap"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:border-indigo-300 hover:text-indigo-700 transition-colors cursor-pointer whitespace-nowrap"
                     >
                       <ClipboardCheck className="w-3.5 h-3.5" />
                       Practice quiz
@@ -529,7 +565,7 @@ export function RoadmapView({
                           type="button"
                           disabled={busyId === m.id}
                           onClick={() => void handleStatus(m, 'in_progress')}
-                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer whitespace-nowrap"
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer whitespace-nowrap"
                         >
                           <Clock className="w-3.5 h-3.5" />
                           Start phase
@@ -539,7 +575,7 @@ export function RoadmapView({
                         type="button"
                         disabled={busyId === m.id}
                         onClick={() => void handleStatus(m, 'completed')}
-                        className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 cursor-pointer whitespace-nowrap"
+                        className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-xl bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 study-btn-lift cursor-pointer whitespace-nowrap"
                       >
                         <CheckCircle2 className="w-3.5 h-3.5" />
                         Mark complete
