@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import {
   SUBJECTS,
+  getLanguageMeta,
   getSubjectById,
   type AppLanguage,
   type GeneratedVisualLesson,
@@ -167,17 +168,25 @@ export function VisualLearningView({
 
   return (
     <div className="space-y-6">
-      <div className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-8">
-        <div className="mb-6">
-          <h1 className="font-display text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
+      <div className="bg-white/90 backdrop-blur-md border border-cyan-100/90 shadow-sm shadow-cyan-950/5 rounded-2xl overflow-hidden">
+        <div className="study-hero-visual px-6 py-6 sm:px-8 sm:py-7 text-white relative overflow-hidden">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -top-12 -right-12 w-48 h-48 rounded-full bg-cyan-200/20 blur-2xl"
+          />
+          <p className="relative z-10 text-xs font-semibold text-cyan-100 mb-1">
+            Interactive Diagram Studio
+          </p>
+          <h1 className="relative z-10 font-display text-2xl sm:text-3xl font-bold text-white tracking-tight">
             Visual AI Learning Lab
           </h1>
-          <p className="text-sm text-slate-600 mt-1.5 max-w-2xl">
+          <p className="relative z-10 text-sm text-sky-50/95 mt-1.5 max-w-2xl leading-relaxed">
             Turn difficult concepts into interactive step-by-step flow diagrams, clear analogies, and worked examples in{' '}
-            {language === 'te' ? 'Telugu (తెలుగు)' : 'English'}.
+            {getLanguageMeta(language).nativeLabel} ({getLanguageMeta(language).label}).
           </p>
         </div>
 
+        <div className="p-6 sm:p-8">
         <form onSubmit={handleGenerate} className="flex flex-col md:flex-row gap-3">
           <select
             value={profile.selectedSubjectId}
@@ -199,13 +208,13 @@ export function VisualLearningView({
             maxLength={140}
             required
             placeholder="Concept to visualize (e.g., Photosynthesis, Binary Search, Chain Rule)"
-            className="flex-1 px-4 py-2.5 rounded-lg border border-slate-200 bg-slate-50 text-sm text-slate-900 focus:outline-none focus:bg-white focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-500"
+            className="flex-1 px-4 py-2.5 rounded-lg border border-slate-200 bg-slate-50 text-sm text-slate-900 focus:outline-none focus:bg-white focus:ring-2 focus:ring-cyan-500/25 focus:border-cyan-600"
           />
 
           <button
             type="submit"
             disabled={generating}
-            className="px-6 py-2.5 rounded-lg study-gradient-bg text-white text-sm font-semibold inline-flex items-center justify-center gap-2 hover:opacity-95 disabled:opacity-60 cursor-pointer whitespace-nowrap shrink-0"
+            className="px-6 py-2.5 rounded-lg bg-gradient-to-r from-teal-700 to-sky-600 study-btn-lift text-white text-sm font-semibold inline-flex items-center justify-center gap-2 hover:opacity-95 disabled:opacity-60 cursor-pointer whitespace-nowrap shrink-0"
           >
             {generating ? (
               <>
@@ -236,6 +245,7 @@ export function VisualLearningView({
             {error}
           </div>
         )}
+        </div>
       </div>
 
       {activeLesson ? (
@@ -246,12 +256,12 @@ export function VisualLearningView({
           className="space-y-6"
         >
           {/* Interactive Flow Diagram Stage */}
-          <div className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 space-y-6">
+          <div className="bg-white/90 backdrop-blur-md border border-indigo-100/80 shadow-sm shadow-indigo-950/5 rounded-2xl p-6 sm:p-8 space-y-6">
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div>
                 <p className="text-xs font-semibold text-indigo-600">
                   {getSubjectById(activeLesson.subjectId).name} ·{' '}
-                  {activeLesson.language === 'te' ? 'తెలుగు' : 'English'}
+                  {getLanguageMeta(activeLesson.language).nativeLabel}
                 </p>
                 <h2 className="font-display text-2xl font-bold text-slate-900 mt-1">
                   {activeLesson.title}
@@ -405,7 +415,7 @@ export function VisualLearningView({
 
       {/* Saved Visual Library */}
       {savedLessons.length > 0 && (
-        <section className="bg-white border border-slate-200 rounded-2xl p-6 space-y-4">
+        <section className="bg-white/90 backdrop-blur-md border border-indigo-100/80 shadow-sm shadow-indigo-950/5 rounded-2xl p-6 space-y-4">
           <div className="flex items-center justify-between">
             <h2 className="font-display text-lg font-bold text-slate-900">
               Saved visual lessons
@@ -421,7 +431,7 @@ export function VisualLearningView({
                 <div>
                   <p className="text-[11px] text-slate-500">
                     {getSubjectById(lesson.subjectId).name} ·{' '}
-                    {lesson.language === 'te' ? 'తెలుగు' : 'EN'} · {lesson.nodes.length} steps
+                    {getLanguageMeta(lesson.language).shortLabel} · {lesson.nodes.length} steps
                   </p>
                   <button
                     type="button"

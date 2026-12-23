@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import {
   SUBJECTS,
+  getLanguageMeta,
   getSubjectById,
   sanitizeTutorHistory,
   type AppLanguage,
@@ -291,37 +292,50 @@ export function TutorView({
     }
   };
 
+  const focusTopic = topic || subject.topics[0];
   const starters =
     language === 'te'
       ? [
-          `${topic || subject.topics[0]} గురించి సులభంగా తెలుగులో వివరించండి.`,
-          `${topic || subject.topics[0]} పై ఒక ఉదాహరణతో స్టెప్-బై-స్టెప్ చూపించండి.`,
-          `${topic || subject.topics[0]} చదువుతున్నప్పుడు చేయకూడని సాధారణ తప్పులు ఏమిటి?`,
+          `${focusTopic} గురించి సులభంగా తెలుగులో వివరించండి.`,
+          `${focusTopic} పై ఒక ఉదాహరణతో స్టెప్-బై-స్టెప్ చూపించండి.`,
+          `${focusTopic} చదువుతున్నప్పుడు చేయకూడని సాధారణ తప్పులు ఏమిటి?`,
         ]
-      : [
-          `Explain the core intuition behind ${topic || subject.topics[0]} simply.`,
-          `Walk me through one worked example in ${topic || subject.topics[0]}.`,
-          `What common mistakes should I avoid when studying ${topic || subject.topics[0]}?`,
-        ];
+      : language === 'hi'
+        ? [
+            `${focusTopic} की मुख्य अवधारणा को सरल हिन्दी में समझाइए।`,
+            `${focusTopic} पर एक हल किया हुआ उदाहरण स्टेप-बाय-स्टेप दिखाइए।`,
+            `${focusTopic} पढ़ते समय कौन सी सामान्य गलतियाँ नहीं करनी चाहिए?`,
+          ]
+        : language === 'ta'
+          ? [
+              `${focusTopic} இன் அடிப்படைக் கருத்தை எளிய தமிழில் விளக்குங்கள்.`,
+              `${focusTopic} குறித்து ஒரு எடுத்துக்காட்டை படிப்படியாகக் காட்டுங்கள்.`,
+              `${focusTopic} படிக்கும்போது தவிர்க்க வேண்டிய பொதுவான தவறுகள் என்ன?`,
+            ]
+          : [
+              `Explain the core intuition behind ${focusTopic} simply.`,
+              `Walk me through one worked example in ${focusTopic}.`,
+              `What common mistakes should I avoid when studying ${focusTopic}?`,
+            ];
 
   return (
-    <div className="flex flex-col h-[calc(100vh-8.5rem)] min-h-[560px] bg-white border border-slate-200 rounded-2xl overflow-hidden">
+    <div className="flex flex-col h-[calc(100vh-8.5rem)] min-h-[560px] bg-white/90 backdrop-blur-md border border-indigo-100/80 shadow-sm shadow-indigo-950/5 rounded-2xl overflow-hidden">
       {/* Animated Assistant Header & Controls */}
-      <div className="px-5 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 bg-gradient-to-r from-indigo-50/80 via-white to-purple-50/60">
+      <div className="study-hero-tutor px-5 py-4 border-b border-violet-900/15 flex flex-wrap items-center justify-between gap-3 text-white">
         <div className="flex items-center gap-3 min-w-0">
           <AssistantAvatar mood={mood} size="sm" />
           <div className="min-w-0">
-            <h2 className="font-display text-sm font-bold text-slate-900 truncate">
+            <h2 className="font-display text-sm sm:text-base font-bold text-white truncate">
               Smart AI Assistant · {subject.name}
             </h2>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-violet-100/90">
               {mood === 'listening'
                 ? 'Listening to your question...'
                 : mood === 'thinking'
                   ? 'Thinking step by step...'
                   : mood === 'speaking'
                     ? 'Speaking explanation aloud...'
-                    : `Ready to teach in ${language === 'te' ? 'Telugu (తెలుగు)' : 'English'}`}
+                    : `Ready to teach in ${getLanguageMeta(language).nativeLabel} (${getLanguageMeta(language).label})`}
             </p>
           </div>
         </div>
@@ -389,12 +403,20 @@ export function TutorView({
               <h2 className="font-display text-2xl font-bold text-slate-900">
                 {language === 'te'
                   ? 'మీ సందేహాన్ని అడగండి'
-                  : `Ask your ${subject.name} assistant anything`}
+                  : language === 'hi'
+                    ? 'अपना कोई भी सवाल पूछें'
+                    : language === 'ta'
+                      ? 'உங்கள் சந்தேகத்தைக் கேளுங்கள்'
+                      : `Ask your ${subject.name} assistant anything`}
               </h2>
               <p className="text-sm text-slate-600 mt-2">
                 {language === 'te'
                   ? 'సులభమైన వివరణలు, ఉదాహరణలు మరియు వాయిస్ సమాధానాలతో నేర్చుకోండి.'
-                  : 'Get simple explanations, worked examples, step-by-step teaching, and voice playback.'}
+                  : language === 'hi'
+                    ? 'सरल व्याख्या, हल किए गए उदाहरण और आवाज़ उत्तरों के साथ सीखें।'
+                    : language === 'ta'
+                      ? 'எளிய விளக்கங்கள், எடுத்துக்காட்டுகள் மற்றும் குரல் பதில்களுடன் கற்றுக்கொள்ளுங்கள்.'
+                      : 'Get simple explanations, worked examples, step-by-step teaching, and voice playback.'}
               </p>
             </div>
             <div className="space-y-2.5 text-left">
@@ -435,7 +457,7 @@ export function TutorView({
                     </div>
                     <div className="pt-2 flex items-center justify-between border-t border-slate-200/70">
                       <span className="text-[11px] text-slate-500">
-                        {msg.topic || subject.name} · {(msg.language ?? language) === 'te' ? 'తెలుగు' : 'EN'}
+                        {msg.topic || subject.name} · {getLanguageMeta(msg.language ?? language).shortLabel}
                       </span>
                       <button
                         type="button"
@@ -530,7 +552,11 @@ export function TutorView({
                 ? 'Transcribing your voice...'
                 : language === 'te'
                   ? `${topic || subject.name} గురించి మీ ప్రశ్న టైప్ చేయండి...`
-                  : `Ask a doubt about ${topic || subject.name}...`
+                  : language === 'hi'
+                    ? `${topic || subject.name} के बारे में अपना प्रश्न लिखें...`
+                    : language === 'ta'
+                      ? `${topic || subject.name} பற்றிய உங்கள் கேள்வியை தட்டச்சு செய்க...`
+                      : `Ask a doubt about ${topic || subject.name}...`
           }
           className="flex-1 resize-none px-4 py-3 rounded-xl border border-slate-200 bg-slate-50/70 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-500 max-h-36"
         />

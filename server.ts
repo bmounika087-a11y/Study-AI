@@ -98,11 +98,17 @@ interface AuthenticatedRequest extends Request {
 }
 
 const validSubjectIds = new Set(SUBJECTS.map((s) => s.id));
-const languageSchema = z.enum(['en', 'te']).optional().default('en');
+const languageSchema = z.enum(['en', 'te', 'hi', 'ta']).optional().default('en');
 
 function languageDirective(lang: AppLanguage): string {
   if (lang === 'te') {
     return 'Respond clearly in natural Telugu (తెలుగు script). Keep standard mathematical symbols, formulas, and key technical English terms in parentheses where helpful for college-level clarity.';
+  }
+  if (lang === 'hi') {
+    return 'Respond clearly in natural Hindi (हिन्दी script). Keep standard mathematical symbols, formulas, and key technical English terms in parentheses where helpful for B.Tech clarity.';
+  }
+  if (lang === 'ta') {
+    return 'Respond clearly in natural Tamil (தமிழ் script). Keep standard mathematical symbols, formulas, and key technical English terms in parentheses where helpful for B.Tech clarity.';
   }
   return 'Respond clearly in crisp, accessible English.';
 }
@@ -626,7 +632,11 @@ app.post('/api/quiz/assess', requireAuth, async (req: AuthenticatedRequest, res:
     aiFeedback =
       language === 'te'
         ? `మీ స్కోరు: ${scorePercent}% (${correctCount}/${totalQuestions}). ${weaknesses.length > 0 ? `మరోసారి రివిజన్ చేయాల్సిన అంశాలు: ${weaknesses.join(', ')}.` : 'అద్భుతమైన ప్రదర్శన!'}`
-        : `You scored ${scorePercent}% (${correctCount}/${totalQuestions}) on ${topic}. ${weaknesses.length > 0 ? `Review next: ${weaknesses.join(', ')}.` : 'Great accuracy across all tested concepts.'}`;
+        : language === 'hi'
+          ? `आपका स्कोर: ${scorePercent}% (${correctCount}/${totalQuestions}). ${weaknesses.length > 0 ? `आगे दोहराएँ: ${weaknesses.join(', ')}.` : 'शानदार प्रदर्शन!'}`
+          : language === 'ta'
+            ? `உங்கள் மதிப்பெண்: ${scorePercent}% (${correctCount}/${totalQuestions}). ${weaknesses.length > 0 ? `மீண்டும் படிக்க வேண்டியவை: ${weaknesses.join(', ')}.` : 'சிறப்பான செயல்திறன்!'}`
+            : `You scored ${scorePercent}% (${correctCount}/${totalQuestions}) on ${topic}. ${weaknesses.length > 0 ? `Review next: ${weaknesses.join(', ')}.` : 'Great accuracy across all tested concepts.'}`;
   }
 
   res.json({
@@ -1104,7 +1114,11 @@ app.post('/api/voice/transcribe', requireAuth, async (req: AuthenticatedRequest,
   const hint =
     parsed.data.language === 'te'
       ? 'Transcribe the spoken Telugu or English student question verbatim. Output only the spoken words.'
-      : 'Transcribe the student question verbatim. Output only the spoken words.';
+      : parsed.data.language === 'hi'
+        ? 'Transcribe the spoken Hindi or English student question verbatim. Output only the spoken words.'
+        : parsed.data.language === 'ta'
+          ? 'Transcribe the spoken Tamil or English student question verbatim. Output only the spoken words.'
+          : 'Transcribe the student question verbatim. Output only the spoken words.';
 
   try {
     const interaction = await audioAi.interactions.create({
@@ -1156,7 +1170,14 @@ app.post('/api/voice/speak', requireAuth, async (req: AuthenticatedRequest, res:
     return;
   }
 
-  const speechLang = parsed.data.language === 'te' ? 'te-IN' : 'en-US';
+  const speechLang =
+    parsed.data.language === 'te'
+      ? 'te-IN'
+      : parsed.data.language === 'hi'
+        ? 'hi-IN'
+        : parsed.data.language === 'ta'
+          ? 'ta-IN'
+          : 'en-US';
 
   try {
     const interaction = await audioAi.interactions.create({

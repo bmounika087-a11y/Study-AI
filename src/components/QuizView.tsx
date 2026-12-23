@@ -14,18 +14,25 @@ import {
   AlertTriangle,
   ArrowLeft,
   ArrowRight,
+  BookOpenCheck,
   CheckCircle2,
   ClipboardCheck,
   Eye,
   Loader2,
   MessageSquareText,
   RotateCcw,
+  Star,
   Target,
+  Trophy,
   XCircle,
 } from 'lucide-react';
 import {
+  QUIZ_TROPHY_IMAGE_URL,
   SUBJECTS,
   computeTopicMastery,
+  getLanguageMeta,
+  getQuizAchievement,
+  getScoreMood,
   getSubjectById,
   type AppLanguage,
   type DifficultyLevel,
@@ -78,6 +85,7 @@ export function QuizView({
   const [startedAt, setStartedAt] = useState<number>(0);
   const [elapsedSeconds, setElapsedSeconds] = useState<number>(0);
   const [evaluation, setEvaluation] = useState<QuizEvaluationResult | null>(null);
+  const [trophyFailed, setTrophyFailed] = useState(false);
 
   useEffect(() => {
     setTopic(initialTopic || subject.topics[0] || '');
@@ -212,22 +220,28 @@ export function QuizView({
         <motion.div
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
-          className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 space-y-6"
+          className="bg-white/90 backdrop-blur-md border border-amber-100/90 shadow-sm shadow-amber-950/5 rounded-2xl overflow-hidden"
         >
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-            <div>
-              <h1 className="font-display text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
-                Smart Practice & Quiz Studio
-              </h1>
-              <p className="text-sm text-slate-600 mt-1">
-                Generate custom quizzes, launch targeted weak-topic drills, and inspect mastery bands in{' '}
-                {language === 'te' ? 'Telugu (తెలుగు)' : 'English'}.
-              </p>
-            </div>
+          <div className="study-hero-quiz px-6 py-6 sm:px-8 sm:py-7 text-white relative overflow-hidden">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -top-10 -right-10 w-48 h-48 rounded-full bg-yellow-200/25 blur-2xl"
+            />
+            <p className="relative z-10 text-xs font-semibold text-amber-100 mb-1">
+              Smart Assessment & Achievements
+            </p>
+            <h1 className="relative z-10 font-display text-2xl sm:text-3xl font-bold text-white tracking-tight">
+              Smart Practice & Quiz Studio
+            </h1>
+            <p className="relative z-10 text-sm text-amber-50/95 mt-1 max-w-2xl leading-relaxed">
+              Generate custom quizzes, launch targeted weak-topic drills, and inspect mastery bands in{' '}
+              {getLanguageMeta(language).nativeLabel} ({getLanguageMeta(language).label}).
+            </p>
           </div>
 
+          <div className="p-6 sm:p-8 space-y-6">
           {/* Mode Selector Tabs */}
-          <div className="flex flex-wrap gap-1 p-1 bg-slate-100 rounded-xl w-fit">
+          <div className="flex flex-wrap gap-1 p-1 bg-amber-50/80 border border-amber-100 rounded-xl w-fit">
             {[
               { id: 'custom', label: 'Custom Quiz' },
               { id: 'smart', label: 'Smart Practice Zone' },
@@ -239,8 +253,8 @@ export function QuizView({
                 onClick={() => setSetupTab(tab.id as typeof setupTab)}
                 className={`px-4 py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
                   setupTab === tab.id
-                    ? 'bg-white text-indigo-700 shadow-sm'
-                    : 'text-slate-600 hover:text-slate-900'
+                    ? 'bg-gradient-to-r from-amber-600 to-indigo-600 text-white shadow-sm'
+                    : 'text-amber-950/75 hover:text-amber-950'
                 }`}
               >
                 {tab.label}
@@ -588,12 +602,13 @@ export function QuizView({
               )}
             </div>
           )}
+          </div>
         </motion.div>
       )}
 
       {phase === 'active' && quiz && (
-        <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
-          <div className="px-6 py-4 border-b border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-3">
+        <div className="bg-white/90 backdrop-blur-md border border-indigo-100/80 shadow-sm shadow-indigo-950/5 rounded-2xl overflow-hidden">
+          <div className="px-6 py-4 border-b border-indigo-100/70 bg-indigo-50/40 flex flex-wrap items-center justify-between gap-3">
             <div>
               <p className="text-xs text-slate-500">
                 {quiz.subjectName} · {quiz.difficulty}
@@ -602,22 +617,25 @@ export function QuizView({
                 {quiz.title}
               </h2>
             </div>
-            <div className="flex items-center gap-4 text-xs font-mono tabular-nums text-slate-600">
+            <div className="flex items-center gap-3 text-xs font-mono tabular-nums text-slate-600">
               <span>
                 {currentIdx + 1}/{quiz.questions.length}
+              </span>
+              <span className="font-semibold text-indigo-700">
+                {Math.round(((currentIdx + 1) / quiz.questions.length) * 100)}%
               </span>
               <span>{formatDuration(elapsedSeconds)}</span>
             </div>
           </div>
 
-          <div className="h-1.5 bg-slate-100 w-full">
+          <div className="h-1.5 bg-indigo-100/70 w-full overflow-hidden">
             <motion.div
-              className="h-full study-gradient-bg"
+              className="h-full w-full study-gradient-bg origin-left"
               initial={false}
               animate={{
-                width: `${((currentIdx + 1) / quiz.questions.length) * 100}%`,
+                scaleX: (currentIdx + 1) / quiz.questions.length,
               }}
-              transition={{ duration: 0.25 }}
+              transition={{ duration: 0.25, ease: 'easeOut' }}
             />
           </div>
 
@@ -728,106 +746,216 @@ export function QuizView({
         </div>
       )}
 
-      {phase === 'results' && quiz && evaluation && (
+      {phase === 'results' && quiz && evaluation && (() => {
+        const mood = getScoreMood(evaluation.scorePercent);
+        const achievement = getQuizAchievement(evaluation.scorePercent);
+        const incorrectCount = Math.max(0, evaluation.totalQuestions - evaluation.correctCount);
+        const celebrationParticles = [
+          { x: -72, y: -42, delay: 0.05, color: '#f59e0b' },
+          { x: 76, y: -38, delay: 0.1, color: '#4f46e5' },
+          { x: -58, y: 44, delay: 0.14, color: '#10b981' },
+          { x: 64, y: 42, delay: 0.08, color: '#eab308' },
+          { x: -18, y: -68, delay: 0.12, color: '#7c3aed' },
+          { x: 26, y: -64, delay: 0.16, color: '#f59e0b' },
+        ];
+
+        return (
         <motion.div
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
           className="space-y-6"
         >
-          <div className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 flex flex-col md:flex-row items-center gap-8">
-            <div className="relative w-36 h-36 shrink-0 flex items-center justify-center">
-              <svg className="w-36 h-36 -rotate-90" viewBox="0 0 120 120" aria-hidden="true">
-                <defs>
-                  <linearGradient id="scoreRing" x1="0" y1="0" x2="1" y2="1">
-                    <stop offset="0%" stopColor="#2563eb" />
-                    <stop offset="100%" stopColor="#7c3aed" />
-                  </linearGradient>
-                </defs>
-                <circle cx="60" cy="60" r="52" stroke="#e2e8f0" strokeWidth="10" fill="none" />
-                <circle
-                  cx="60"
-                  cy="60"
-                  r="52"
-                  stroke="url(#scoreRing)"
-                  strokeWidth="10"
-                  strokeLinecap="round"
-                  fill="none"
-                  strokeDasharray={`${(evaluation.scorePercent / 100) * 326.7} 326.7`}
-                />
-              </svg>
-              <div className="absolute inset-0 flex flex-col items-center justify-center">
-                <span className="font-display text-3xl font-bold text-slate-900 tabular-nums">
-                  {evaluation.scorePercent}%
-                </span>
-                <span className="text-xs text-slate-500 tabular-nums">
-                  {evaluation.correctCount}/{evaluation.totalQuestions}
-                </span>
+          {/* Achievement Celebration Card */}
+          <div className={`relative overflow-hidden border rounded-2xl p-6 sm:p-8 ${achievement.bgClass} ${achievement.borderClass}`}>
+            <div className="flex flex-col md:flex-row items-center gap-7 sm:gap-9">
+              {/* Visual Trophy / Star / Supportive Ring */}
+              <div className="relative w-44 h-44 shrink-0 flex items-center justify-center">
+                {achievement.celebrate && celebrationParticles.map((p, idx) => (
+                  <motion.span
+                    key={idx}
+                    aria-hidden="true"
+                    initial={{ opacity: 0, scale: 0, x: 0, y: 0 }}
+                    animate={{
+                      opacity: [0, 1, 0],
+                      scale: [0.4, 1.15, 0.5],
+                      x: p.x,
+                      y: p.y,
+                    }}
+                    transition={{
+                      duration: 1.4,
+                      delay: p.delay,
+                      ease: [0.16, 1, 0.3, 1],
+                    }}
+                    style={{ backgroundColor: p.color }}
+                    className="pointer-events-none absolute w-2.5 h-2.5 rounded-full"
+                  />
+                ))}
+
+                {achievement.tier === 'high' && !trophyFailed ? (
+                  <motion.div
+                    initial={{ scale: 0.85, opacity: 0 }}
+                    animate={{ scale: 1, opacity: 1 }}
+                    transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
+                    className="relative w-40 h-40 rounded-full overflow-hidden border-4 border-amber-300 shadow-lg bg-[#0f1535]"
+                  >
+                    <img
+                      src={QUIZ_TROPHY_IMAGE_URL}
+                      alt="Gold achievement trophy"
+                      referrerPolicy="no-referrer"
+                      onError={() => setTrophyFailed(true)}
+                      className="w-full h-full object-cover"
+                    />
+                    <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#0f1535]/95 via-[#0f1535]/60 to-transparent pt-6 pb-2 text-center">
+                      <span className="font-display text-lg font-bold text-amber-200 tabular-nums">
+                        {evaluation.scorePercent}%
+                      </span>
+                    </div>
+                  </motion.div>
+                ) : (
+                  <div className="relative w-40 h-40 flex items-center justify-center">
+                    <svg className="w-40 h-40 -rotate-90" viewBox="0 0 120 120" aria-hidden="true">
+                      <circle cx="60" cy="60" r="52" stroke="#e2e8f0" strokeWidth="10" fill="none" />
+                      <circle
+                        cx="60"
+                        cy="60"
+                        r="52"
+                        stroke={achievement.ringColor}
+                        strokeWidth="10"
+                        strokeLinecap="round"
+                        fill="none"
+                        strokeDasharray={`${(evaluation.scorePercent / 100) * 326.7} 326.7`}
+                      />
+                    </svg>
+                    <motion.div
+                      initial={{ scale: 0.85, opacity: 0 }}
+                      animate={{ scale: 1, opacity: 1 }}
+                      transition={{ duration: 0.35 }}
+                      className="absolute inset-0 flex flex-col items-center justify-center"
+                    >
+                      {achievement.tier === 'high' ? (
+                        <Trophy className="w-7 h-7 text-amber-600 mb-1" />
+                      ) : achievement.tier === 'medium' ? (
+                        <Star className="w-7 h-7 text-indigo-600 fill-indigo-100 mb-1" />
+                      ) : (
+                        <BookOpenCheck className="w-7 h-7 text-sky-600 mb-1" />
+                      )}
+                      <span className="font-display text-2xl font-bold text-slate-900 tabular-nums leading-none">
+                        {evaluation.scorePercent}%
+                      </span>
+                      <span className="text-[11px] text-slate-500 tabular-nums mt-0.5">
+                        {mood.emoji} {mood.key}
+                      </span>
+                    </motion.div>
+                  </div>
+                )}
               </div>
-            </div>
 
-            <div className="flex-1 space-y-4 text-center md:text-left">
-              <div>
-                <p className="text-xs font-medium text-indigo-600">
-                  {quiz.subjectName} · {quiz.topic} · {formatDuration(elapsedSeconds)}
-                </p>
-                <h2 className="font-display text-2xl font-bold text-slate-900 mt-1">
-                  Assessment complete
-                </h2>
-              </div>
-
-              <p className="text-sm text-slate-700 leading-relaxed">
-                {evaluation.aiFeedback}
-              </p>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 text-left">
-                <div>
-                  <p className="text-xs font-semibold text-emerald-700 mb-1">Strengths</p>
-                  <p className="text-xs text-slate-600">
-                    {evaluation.strengths.length > 0
-                      ? evaluation.strengths.join(' · ')
-                      : 'Building initial foundations'}
+              <div className="flex-1 space-y-4 text-center md:text-left">
+                <div className="space-y-1.5">
+                  <p className="text-xs font-semibold text-slate-600">
+                    {achievement.badgeText} · {quiz.subjectName} · {quiz.topic} · {formatDuration(elapsedSeconds)}
+                  </p>
+                  <h2 className={`font-display text-2xl sm:text-3xl font-bold tracking-tight ${achievement.textClass}`}>
+                    {achievement.headline}
+                  </h2>
+                  <p className="text-sm font-medium text-slate-700">
+                    {achievement.title} — {achievement.message}
                   </p>
                 </div>
-                <div>
-                  <p className="text-xs font-semibold text-amber-700 mb-1">Focus areas</p>
-                  <p className="text-xs text-slate-600">
-                    {evaluation.weaknesses.length > 0
-                      ? evaluation.weaknesses.join(' · ')
-                      : 'Strong performance across tested concepts'}
-                  </p>
-                </div>
-              </div>
 
-              <div className="flex flex-wrap justify-center md:justify-start gap-2.5 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setPhase('setup')}
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-lg study-gradient-bg text-white text-sm font-semibold hover:opacity-95 cursor-pointer whitespace-nowrap"
-                >
-                  <RotateCcw className="w-4 h-4" />
-                  New Quiz
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onNavigate('visual', quiz.topic)}
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-slate-200 bg-white text-slate-700 text-sm font-semibold hover:border-indigo-300 cursor-pointer whitespace-nowrap"
-                >
-                  <Eye className="w-4 h-4" />
-                  Visual Lab
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onNavigate('tutor', quiz.topic)}
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-slate-200 bg-white text-slate-700 text-sm font-semibold hover:border-indigo-300 cursor-pointer whitespace-nowrap"
-                >
-                  <MessageSquareText className="w-4 h-4" />
-                  Review with AI
-                </button>
+                {/* Explicit 4-Metric Score Breakdown */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1">
+                  <div className="rounded-xl bg-white/90 border border-slate-200/80 p-3 text-left">
+                    <p className="text-[11px] font-medium text-slate-500">Total Marks</p>
+                    <p className="font-display text-lg font-bold text-slate-900 tabular-nums mt-0.5">
+                      {evaluation.correctCount}/{evaluation.totalQuestions}
+                    </p>
+                  </div>
+                  <div className="rounded-xl bg-white/90 border border-emerald-200/80 p-3 text-left">
+                    <p className="text-[11px] font-medium text-emerald-700">Correct</p>
+                    <p className="font-display text-lg font-bold text-emerald-700 tabular-nums mt-0.5">
+                      {evaluation.correctCount}
+                    </p>
+                  </div>
+                  <div className="rounded-xl bg-white/90 border border-rose-200/80 p-3 text-left">
+                    <p className="text-[11px] font-medium text-rose-700">Incorrect</p>
+                    <p className="font-display text-lg font-bold text-rose-700 tabular-nums mt-0.5">
+                      {incorrectCount}
+                    </p>
+                  </div>
+                  <div className="rounded-xl bg-white/90 border border-indigo-200/80 p-3 text-left">
+                    <p className="text-[11px] font-medium text-indigo-700">Percentage</p>
+                    <p className="font-display text-lg font-bold text-indigo-700 tabular-nums mt-0.5 inline-flex items-center gap-1">
+                      {evaluation.scorePercent}%
+                      <span aria-hidden="true" className="text-base">{mood.emoji}</span>
+                    </p>
+                  </div>
+                </div>
+
+                {/* Improvement Suggestions & Coaching */}
+                <div className="pt-1 space-y-2 text-left">
+                  <p className="text-sm text-slate-700 leading-relaxed">
+                    {evaluation.aiFeedback}
+                  </p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
+                    <div>
+                      <p className="text-xs font-semibold text-emerald-700 mb-0.5">Strengths</p>
+                      <p className="text-xs text-slate-600">
+                        {evaluation.strengths.length > 0
+                          ? evaluation.strengths.join(' · ')
+                          : 'Great effort getting started—every attempt builds recall.'}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-xs font-semibold text-amber-700 mb-0.5">Improvement suggestions</p>
+                      <p className="text-xs text-slate-600">
+                        {evaluation.weaknesses.length > 0
+                          ? `Review ${evaluation.weaknesses.join(', ')} with the Visual Lab or Flashcards before your next attempt.`
+                          : 'Keep challenging yourself with higher difficulty or a new B.Tech semester topic!'}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap justify-center md:justify-start gap-2.5 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setPhase('setup')}
+                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg study-gradient-bg text-white text-sm font-semibold hover:opacity-95 cursor-pointer whitespace-nowrap"
+                  >
+                    <RotateCcw className="w-4 h-4" />
+                    New Quiz
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('visual', quiz.topic)}
+                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-slate-200 bg-white text-slate-700 text-sm font-semibold hover:border-indigo-300 cursor-pointer whitespace-nowrap"
+                  >
+                    <Eye className="w-4 h-4" />
+                    Visual Lab
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('flashcards', quiz.topic)}
+                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-slate-200 bg-white text-slate-700 text-sm font-semibold hover:border-indigo-300 cursor-pointer whitespace-nowrap"
+                  >
+                    Flashcards
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('tutor', quiz.topic)}
+                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-slate-200 bg-white text-slate-700 text-sm font-semibold hover:border-indigo-300 cursor-pointer whitespace-nowrap"
+                  >
+                    <MessageSquareText className="w-4 h-4" />
+                    Review with AI
+                  </button>
+                </div>
               </div>
             </div>
           </div>
 
-          <div className="bg-white border border-slate-200 rounded-2xl p-6 space-y-5">
+          <div className="bg-white/90 backdrop-blur-md border border-indigo-100/80 shadow-sm shadow-indigo-950/5 rounded-2xl p-6 space-y-5">
             <h3 className="font-display text-lg font-bold text-slate-900">
               Question-by-question review
             </h3>
@@ -871,7 +999,8 @@ export function QuizView({
             </div>
           </div>
         </motion.div>
-      )}
+        );
+      })()}
     </div>
   );
 }

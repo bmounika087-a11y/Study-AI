@@ -47,11 +47,11 @@ service cloud.firestore {
     }
 
     function isValidOptionalLanguage(data) {
-      return !('language' in data) || (data.language is string && data.language in ['en', 'te']);
+      return !('language' in data) || (data.language is string && data.language in ['en', 'te', 'hi', 'ta']);
     }
 
     function isValidOptionalPreferredLanguage(data) {
-      return !('preferredLanguage' in data) || (data.preferredLanguage is string && data.preferredLanguage in ['en', 'te']);
+      return !('preferredLanguage' in data) || (data.preferredLanguage is string && data.preferredLanguage in ['en', 'te', 'hi', 'ta']);
     }
 
     function isValidOptionalFormula(data) {
@@ -241,7 +241,7 @@ service cloud.firestore {
         && data.topic is string && data.topic.size() >= 1 && data.topic.size() <= 140
         && data.title is string && data.title.size() >= 1 && data.title.size() <= 180
         && data.difficulty is string && data.difficulty in ['beginner', 'intermediate', 'advanced']
-        && data.language is string && data.language in ['en', 'te']
+        && data.language is string && data.language in ['en', 'te', 'hi', 'ta']
         && data.body is string && data.body.size() >= 1 && data.body.size() <= 24000
         && data.createdAt is timestamp;
     }
@@ -276,7 +276,7 @@ service cloud.firestore {
         && data.subjectId is string && data.subjectId.size() >= 1 && data.subjectId.size() <= 64 && data.subjectId.matches('^[a-zA-Z0-9_\\-]+$')
         && data.topic is string && data.topic.size() >= 1 && data.topic.size() <= 140
         && data.title is string && data.title.size() >= 1 && data.title.size() <= 180
-        && data.language is string && data.language in ['en', 'te']
+        && data.language is string && data.language in ['en', 'te', 'hi', 'ta']
         && data.simpleExplanation is string && data.simpleExplanation.size() >= 1 && data.simpleExplanation.size() <= 4000
         && data.analogy is string && data.analogy.size() >= 1 && data.analogy.size() <= 1500
         && isValidOptionalFormula(data)
@@ -325,7 +325,7 @@ service cloud.firestore {
         && isValidStringList(data.tasks, 8)
         && data.estimatedHours is number && data.estimatedHours >= 1 && data.estimatedHours <= 100
         && data.targetMastery is number && data.targetMastery >= 50 && data.targetMastery <= 100
-        && data.language is string && data.language in ['en', 'te']
+        && data.language is string && data.language in ['en', 'te', 'hi', 'ta']
         && data.status is string && data.status in ['pending', 'in_progress', 'completed']
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
@@ -367,7 +367,7 @@ service cloud.firestore {
         && data.mode is string && data.mode in ['summary', 'notes', 'questions', 'explain', 'roadmap']
         && data.title is string && data.title.size() >= 1 && data.title.size() <= 180
         && data.output is string && data.output.size() >= 1 && data.output.size() <= 24000
-        && data.language is string && data.language in ['en', 'te']
+        && data.language is string && data.language in ['en', 'te', 'hi', 'ta']
         && data.createdAt is timestamp;
     }
 

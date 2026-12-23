@@ -7,21 +7,21 @@ import { useEffect, useState } from 'react';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
-  BarChart3,
-  BookOpen,
-  ClipboardCheck,
-  Eye,
-  FileText,
-  FileUp,
-  GraduationCap,
-  Layers,
-  LayoutDashboard,
+  AudioWaveform,
+  Bot,
+  FileSearch,
+  Home,
+  ListChecks,
   Loader2,
   LogOut,
-  Map as MapIcon,
   Menu,
-  MessageSquareText,
-  Mic,
+  PenTool,
+  Presentation,
+  Route,
+  School,
+  ShieldCheck,
+  TrendingUp,
+  WalletCards,
   X,
 } from 'lucide-react';
 import {
@@ -49,9 +49,14 @@ import {
   type ProgressSummaryResponse,
 } from './lib/api';
 import {
+  APP_WALLPAPER_URL,
+  BTECH_BRANCHES,
+  DEFAULT_BTECH_CLASS,
+  LANGUAGE_OPTIONS,
   SUBJECTS,
   getSubjectById,
   type AppLanguage,
+  type BtechClassPreference,
   type SubjectDefinition,
 } from './shared/catalog';
 import { UI_LABELS } from './shared/i18n';
@@ -70,6 +75,102 @@ import { AnalyticsView } from './components/AnalyticsView';
 import { VoiceAssistantView } from './components/VoiceAssistantView';
 import { TeacherDashboardView } from './components/TeacherDashboardView';
 
+const SECTION_THEME: Record<
+  NavSection,
+  {
+    canvasClass: string;
+    activeNavClass: string;
+    accentTextClass: string;
+    ctaClass: string;
+    iconColorClass: string;
+  }
+> = {
+  dashboard: {
+    canvasClass: 'study-canvas-dashboard',
+    activeNavClass: 'bg-gradient-to-r from-blue-600 via-indigo-600 to-violet-600',
+    accentTextClass: 'text-indigo-600',
+    ctaClass: 'bg-gradient-to-r from-blue-600 to-indigo-600',
+    iconColorClass: 'text-blue-300',
+  },
+  subjects: {
+    canvasClass: 'study-canvas-subjects',
+    activeNavClass: 'bg-gradient-to-r from-blue-700 via-sky-600 to-teal-600',
+    accentTextClass: 'text-teal-700',
+    ctaClass: 'bg-gradient-to-r from-blue-700 to-teal-600',
+    iconColorClass: 'text-teal-300',
+  },
+  tutor: {
+    canvasClass: 'study-canvas-tutor',
+    activeNavClass: 'bg-gradient-to-r from-violet-700 to-indigo-600',
+    accentTextClass: 'text-violet-700',
+    ctaClass: 'bg-gradient-to-r from-violet-700 to-indigo-600',
+    iconColorClass: 'text-violet-300',
+  },
+  visual: {
+    canvasClass: 'study-canvas-visual',
+    activeNavClass: 'bg-gradient-to-r from-teal-700 to-sky-600',
+    accentTextClass: 'text-teal-700',
+    ctaClass: 'bg-gradient-to-r from-teal-700 to-sky-600',
+    iconColorClass: 'text-cyan-300',
+  },
+  quiz: {
+    canvasClass: 'study-canvas-quiz',
+    activeNavClass: 'bg-gradient-to-r from-amber-600 via-orange-500 to-indigo-600',
+    accentTextClass: 'text-amber-700',
+    ctaClass: 'bg-gradient-to-r from-amber-600 to-indigo-600',
+    iconColorClass: 'text-amber-300',
+  },
+  flashcards: {
+    canvasClass: 'study-canvas-flashcards',
+    activeNavClass: 'bg-gradient-to-r from-emerald-600 to-teal-600',
+    accentTextClass: 'text-emerald-700',
+    ctaClass: 'bg-gradient-to-r from-emerald-600 to-teal-600',
+    iconColorClass: 'text-emerald-300',
+  },
+  documents: {
+    canvasClass: 'study-canvas-documents',
+    activeNavClass: 'bg-gradient-to-r from-slate-700 to-indigo-600',
+    accentTextClass: 'text-slate-700',
+    ctaClass: 'bg-gradient-to-r from-slate-700 to-indigo-600',
+    iconColorClass: 'text-sky-200',
+  },
+  content: {
+    canvasClass: 'study-canvas-content',
+    activeNavClass: 'bg-gradient-to-r from-pink-700 via-fuchsia-700 to-indigo-600',
+    accentTextClass: 'text-pink-700',
+    ctaClass: 'bg-gradient-to-r from-pink-700 to-violet-700',
+    iconColorClass: 'text-pink-300',
+  },
+  roadmap: {
+    canvasClass: 'study-canvas-roadmap',
+    activeNavClass: 'bg-gradient-to-r from-emerald-700 via-teal-600 to-indigo-600',
+    accentTextClass: 'text-emerald-700',
+    ctaClass: 'bg-gradient-to-r from-emerald-700 to-indigo-600',
+    iconColorClass: 'text-emerald-300',
+  },
+  analytics: {
+    canvasClass: 'study-canvas-analytics',
+    activeNavClass: 'bg-gradient-to-r from-blue-800 to-violet-700',
+    accentTextClass: 'text-blue-700',
+    ctaClass: 'bg-gradient-to-r from-blue-700 to-violet-700',
+    iconColorClass: 'text-indigo-300',
+  },
+  voice: {
+    canvasClass: 'study-canvas-voice',
+    activeNavClass: 'bg-gradient-to-r from-fuchsia-700 to-indigo-700',
+    accentTextClass: 'text-fuchsia-700',
+    ctaClass: 'bg-gradient-to-r from-fuchsia-700 to-indigo-700',
+    iconColorClass: 'text-fuchsia-300',
+  },
+  teacher: {
+    canvasClass: 'study-canvas-teacher',
+    activeNavClass: 'bg-gradient-to-r from-slate-800 to-blue-700',
+    accentTextClass: 'text-slate-800',
+    ctaClass: 'bg-gradient-to-r from-slate-800 to-blue-700',
+    iconColorClass: 'text-sky-300',
+  },
+};
+
 function StudyAIApp() {
   const [authReady, setAuthReady] = useState(false);
   const [user, setUser] = useState<User | null>(null);
@@ -79,8 +180,31 @@ function StudyAIApp() {
   const [plans, setPlans] = useState<StudyPlanDoc[]>([]);
   const [contentCount, setContentCount] = useState(0);
   const [language, setLanguage] = useState<AppLanguage>('en');
+  const [btechClass, setBtechClass] = useState<BtechClassPreference>(() => {
+    try {
+      const saved = window.localStorage.getItem('studyai_btech_class_v1');
+      if (saved) {
+        const parsed = JSON.parse(saved) as Partial<BtechClassPreference>;
+        if (parsed.branchId && parsed.year && parsed.semester && parsed.section) {
+          return parsed as BtechClassPreference;
+        }
+      }
+    } catch {
+      // Ignore storage read errors and fall back to default.
+    }
+    return DEFAULT_BTECH_CLASS;
+  });
   const [catalogSubjects, setCatalogSubjects] = useState<SubjectDefinition[]>(SUBJECTS);
   const [progressSummary, setProgressSummary] = useState<ProgressSummaryResponse | null>(null);
+
+  const handleChangeBtechClass = (next: BtechClassPreference) => {
+    setBtechClass(next);
+    try {
+      window.localStorage.setItem('studyai_btech_class_v1', JSON.stringify(next));
+    } catch {
+      // Ignore storage quota errors.
+    }
+  };
 
   const [loadingWorkspace, setLoadingWorkspace] = useState(false);
   const [signingIn, setSigningIn] = useState(false);
@@ -330,21 +454,21 @@ function StudyAIApp() {
   const navItems: Array<{
     id: NavSection;
     label: string;
-    icon: typeof LayoutDashboard;
+    icon: typeof Home;
   }> = [
-    { id: 'dashboard', label: t.navDashboard, icon: LayoutDashboard },
-    { id: 'subjects', label: t.navSubjects, icon: BookOpen },
-    { id: 'tutor', label: t.navAssistant, icon: MessageSquareText },
-    { id: 'visual', label: t.navVisual, icon: Eye },
-    { id: 'quiz', label: t.navQuiz, icon: ClipboardCheck },
-    { id: 'flashcards', label: t.navFlashcards, icon: Layers },
-    { id: 'documents', label: t.navDocuments, icon: FileUp },
-    { id: 'content', label: t.navContent, icon: FileText },
-    { id: 'roadmap', label: t.navRoadmap, icon: MapIcon },
-    { id: 'analytics', label: t.navAnalytics, icon: BarChart3 },
-    { id: 'voice', label: t.navVoice, icon: Mic },
+    { id: 'dashboard', label: t.navDashboard, icon: Home },
+    { id: 'subjects', label: t.navSubjects, icon: School },
+    { id: 'tutor', label: t.navAssistant, icon: Bot },
+    { id: 'visual', label: t.navVisual, icon: Presentation },
+    { id: 'quiz', label: t.navQuiz, icon: ListChecks },
+    { id: 'flashcards', label: t.navFlashcards, icon: WalletCards },
+    { id: 'documents', label: t.navDocuments, icon: FileSearch },
+    { id: 'content', label: t.navContent, icon: PenTool },
+    { id: 'roadmap', label: t.navRoadmap, icon: Route },
+    { id: 'analytics', label: t.navAnalytics, icon: TrendingUp },
+    { id: 'voice', label: t.navVoice, icon: AudioWaveform },
     ...(isTeacher
-      ? [{ id: 'teacher' as NavSection, label: t.navTeacher, icon: GraduationCap }]
+      ? [{ id: 'teacher' as NavSection, label: t.navTeacher, icon: ShieldCheck }]
       : []),
   ];
 
@@ -353,6 +477,7 @@ function StudyAIApp() {
     getSubjectById(profile.selectedSubjectId);
   const currentNavLabel =
     navItems.find((item) => item.id === section)?.label ?? t.navDashboard;
+  const activeTheme = SECTION_THEME[section];
 
   const sidebarContent = (
     <div className="flex flex-col h-full text-indigo-100">
@@ -379,31 +504,26 @@ function StudyAIApp() {
         </button>
       </div>
 
-      {/* Multilingual Switch: English / Telugu */}
-      <div className="px-4 pb-4">
+      {/* Multilingual Switch: English / Telugu / Hindi / Tamil */}
+      <div className="px-4 pb-4 space-y-1.5">
+        <p className="px-1 text-[10px] font-semibold tracking-wide text-indigo-300/80 uppercase">
+          {t.languageLabel}
+        </p>
         <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-white/10">
-          <button
-            type="button"
-            onClick={() => void handleChangeLanguage('en')}
-            className={`py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
-              language === 'en'
-                ? 'bg-white text-indigo-900 shadow-sm'
-                : 'text-indigo-200 hover:text-white'
-            }`}
-          >
-            English
-          </button>
-          <button
-            type="button"
-            onClick={() => void handleChangeLanguage('te')}
-            className={`py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
-              language === 'te'
-                ? 'bg-white text-indigo-900 shadow-sm'
-                : 'text-indigo-200 hover:text-white'
-            }`}
-          >
-            తెలుగు
-          </button>
+          {LANGUAGE_OPTIONS.map((opt) => (
+            <button
+              key={opt.code}
+              type="button"
+              onClick={() => void handleChangeLanguage(opt.code)}
+              className={`py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
+                language === opt.code
+                  ? 'bg-white text-indigo-900 shadow-sm'
+                  : 'text-indigo-200 hover:text-white'
+              }`}
+            >
+              {opt.nativeLabel}
+            </button>
+          ))}
         </div>
       </div>
 
@@ -411,18 +531,23 @@ function StudyAIApp() {
         {navItems.map((item) => {
           const Icon = item.icon;
           const active = section === item.id;
+          const itemTheme = SECTION_THEME[item.id];
           return (
             <button
               key={item.id}
               type="button"
               onClick={() => handleNavigate(item.id)}
-              className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all cursor-pointer whitespace-nowrap ${
+              className={`group w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all duration-200 cursor-pointer whitespace-nowrap ${
                 active
-                  ? 'study-gradient-bg text-white shadow-md shadow-indigo-950/35'
+                  ? `${itemTheme.activeNavClass} text-white shadow-md shadow-slate-950/35`
                   : 'text-indigo-200/85 hover:text-white hover:bg-white/10'
               }`}
             >
-              <Icon className="w-4 h-4 shrink-0" />
+              <Icon
+                className={`w-4 h-4 shrink-0 transition-transform duration-200 group-hover:scale-110 ${
+                  active ? 'text-white' : itemTheme.iconColorClass
+                }`}
+              />
               <span className="truncate">{item.label}</span>
             </button>
           );
@@ -451,9 +576,9 @@ function StudyAIApp() {
   );
 
   return (
-    <div className="min-h-screen bg-[#f6f7fb] flex">
+    <div className="min-h-screen study-wallpaper-canvas flex relative">
       {/* Desktop Sidebar */}
-      <aside className="hidden lg:block w-64 shrink-0 study-sidebar-bg sticky top-0 h-screen print:hidden">
+      <aside className="hidden lg:block w-64 shrink-0 study-sidebar-bg sticky top-0 h-screen print:hidden z-20 shadow-xl shadow-indigo-950/20">
         {sidebarContent}
       </aside>
 
@@ -481,20 +606,40 @@ function StudyAIApp() {
         )}
       </AnimatePresence>
 
-      {/* Main Content Shell */}
-      <div className="flex-1 flex flex-col min-w-0">
-        <header className="sticky top-0 z-30 h-14 sm:h-16 bg-white/95 backdrop-blur-sm border-b border-slate-200 px-4 sm:px-8 flex items-center justify-between gap-4 print:hidden">
+      {/* Main Content Shell with Soft Ambient Wallpaper */}
+      <div className="flex-1 flex flex-col min-w-0 relative">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-0 lg:left-64 z-0 overflow-hidden print:hidden"
+        >
+          <img
+            src={APP_WALLPAPER_URL}
+            alt=""
+            referrerPolicy="no-referrer"
+            className="w-full h-full object-cover opacity-50"
+          />
+          <div className={`absolute inset-0 transition-colors duration-500 ${activeTheme.canvasClass}`} />
+        </div>
+
+        <header className="sticky top-0 z-30 h-14 sm:h-16 bg-white/82 backdrop-blur-md border-b border-indigo-100/80 px-4 sm:px-8 flex items-center justify-between gap-4 print:hidden">
+          <div className={`pointer-events-none absolute inset-x-0 bottom-0 h-[2px] opacity-80 ${activeTheme.activeNavClass}`} />
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
               aria-label="Open navigation menu"
-              className="lg:hidden p-2 -ml-2 rounded-lg text-slate-600 hover:bg-slate-100 cursor-pointer"
+              className="lg:hidden p-2 -ml-2 rounded-lg text-slate-600 hover:bg-indigo-50 cursor-pointer"
             >
               <Menu className="w-5 h-5" />
             </button>
             <div className="flex items-center gap-2 text-sm min-w-0">
-              <span className="text-slate-500 hidden sm:inline whitespace-nowrap">
+              <span className={`${activeTheme.accentTextClass} font-semibold hidden md:inline whitespace-nowrap`}>
+                {(BTECH_BRANCHES.find((b) => b.id === btechClass.branchId) ?? BTECH_BRANCHES[0]).code} Y{btechClass.year} Sem {btechClass.semester}
+              </span>
+              <span className="text-slate-300 hidden md:inline" aria-hidden="true">
+                /
+              </span>
+              <span className="text-slate-600 hidden sm:inline whitespace-nowrap">
                 {activeSubject.name}
               </span>
               <span className="text-slate-300 hidden sm:inline" aria-hidden="true">
@@ -509,13 +654,13 @@ function StudyAIApp() {
           <button
             type="button"
             onClick={() => handleNavigate('quiz')}
-            className="px-4 py-2 rounded-lg study-gradient-bg text-white text-xs font-semibold hover:opacity-95 transition-opacity cursor-pointer whitespace-nowrap shrink-0"
+            className={`px-4 py-2 rounded-lg ${activeTheme.ctaClass} study-btn-lift text-white text-xs font-semibold hover:opacity-95 cursor-pointer whitespace-nowrap shrink-0`}
           >
             {t.newQuiz}
           </button>
         </header>
 
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1280px] w-full mx-auto">
+        <main className="relative z-10 flex-1 p-4 sm:p-6 lg:p-8 max-w-[1280px] w-full mx-auto">
           <AnimatePresence mode="wait">
             <motion.div
               key={section}
@@ -532,6 +677,8 @@ function StudyAIApp() {
                   contentCount={contentCount}
                   language={language}
                   progressSummary={progressSummary}
+                  btechClass={btechClass}
+                  onChangeBtechClass={handleChangeBtechClass}
                   onNavigate={handleNavigate}
                   onSelectSubject={(id) => void handleSelectSubject(id)}
                   onMinutesLogged={(addedMinutes) =>
@@ -552,6 +699,8 @@ function StudyAIApp() {
                   profile={profile}
                   attempts={attempts}
                   subjects={catalogSubjects}
+                  btechClass={btechClass}
+                  onChangeBtechClass={handleChangeBtechClass}
                   onSelectSubject={handleSelectSubject}
                   onUpdateGoal={handleUpdateGoal}
                   onNavigate={handleNavigate}

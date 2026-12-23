@@ -23,6 +23,9 @@ import {
 import {
   SUBJECTS,
   computeTopicMastery,
+  getLanguageMeta,
+  getPerformanceMotivation,
+  getScoreMood,
   getSubjectById,
   type AppLanguage,
   type StudyPlanStatus,
@@ -209,17 +212,31 @@ export function AnalyticsView({
   };
 
   const activeSubject = getSubjectById(profile.selectedSubjectId);
+  const strongTopics = topicRows.filter((t) => t.band === 'strong');
+  const averageTopics = topicRows.filter((t) => t.band === 'average');
+  const practiceTopics = topicRows.filter((t) => t.band === 'weak');
+  const motivationLine = useMemo(
+    () => getPerformanceMotivation(attempts, activeSubject.name),
+    [attempts, activeSubject.name],
+  );
 
   return (
     <div className="space-y-8">
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-        <div>
-          <h1 className="font-display text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
+      <div className="study-hero-analytics relative overflow-hidden rounded-2xl p-6 sm:p-8 text-white shadow-lg shadow-blue-950/15 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-12 -right-12 w-56 h-56 rounded-full bg-indigo-300/20 blur-2xl"
+        />
+        <div className="relative z-10">
+          <p className="text-xs font-semibold text-blue-100 mb-1">
+            Performance Insights & Mastery
+          </p>
+          <h1 className="font-display text-2xl sm:text-3xl font-bold text-white tracking-tight">
             Performance & Study Plan
           </h1>
-          <p className="text-sm text-slate-600 mt-1.5">
+          <p className="text-sm text-blue-50/95 mt-1.5">
             Track topic mastery across weak, average, and strong bands and generate targeted study plans in{' '}
-            {language === 'te' ? 'Telugu (తెలుగు)' : 'English'}.
+            {getLanguageMeta(language).nativeLabel}.
           </p>
         </div>
 
@@ -227,7 +244,7 @@ export function AnalyticsView({
           type="button"
           onClick={() => void handleGenerateRecommendations()}
           disabled={generatingPlan}
-          className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl study-gradient-bg text-white text-sm font-semibold shadow-md shadow-indigo-600/20 hover:opacity-95 disabled:opacity-60 cursor-pointer whitespace-nowrap shrink-0"
+          className="relative z-10 inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-white text-blue-900 text-sm font-bold shadow-md hover:bg-blue-50 study-btn-lift disabled:opacity-60 cursor-pointer whitespace-nowrap shrink-0"
         >
           {generatingPlan ? (
             <>
@@ -261,9 +278,61 @@ export function AnalyticsView({
         </div>
       )}
 
+      {/* Real-Data Motivational Insight Banner */}
+      <div className="rounded-2xl border border-indigo-200 bg-gradient-to-r from-indigo-50/90 via-white to-violet-50/60 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="space-y-1">
+          <p className="text-xs font-semibold text-indigo-700">
+            Personalized learning insight · {activeSubject.name}
+          </p>
+          <p className="text-sm font-medium text-slate-900 leading-relaxed">
+            {motivationLine}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => onNavigate('quiz')}
+          className="px-4 py-2 rounded-lg bg-white border border-indigo-200 text-xs font-semibold text-indigo-700 hover:bg-indigo-50 shrink-0 cursor-pointer whitespace-nowrap"
+        >
+          Practice Next
+        </button>
+      </div>
+
+      {/* Strong / Average / Needs More Practice Summary */}
+      {topicRows.length > 0 && (
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div className="rounded-2xl border border-emerald-200 bg-emerald-50/75 p-5 study-card-hover">
+            <p className="text-xs font-semibold text-emerald-700">Strong Topics (80%+)</p>
+            <p className="font-display text-3xl font-bold text-emerald-800 tabular-nums mt-1.5">
+              {strongTopics.length}
+            </p>
+            <p className="text-xs text-emerald-700/85 mt-1 truncate">
+              {strongTopics.length > 0 ? strongTopics.slice(0, 2).map((t) => t.topic).join(', ') : 'Keep practicing to unlock'}
+            </p>
+          </div>
+          <div className="rounded-2xl border border-amber-200 bg-amber-50/75 p-5 study-card-hover">
+            <p className="text-xs font-semibold text-amber-700">Average Topics (60–79%)</p>
+            <p className="font-display text-3xl font-bold text-amber-800 tabular-nums mt-1.5">
+              {averageTopics.length}
+            </p>
+            <p className="text-xs text-amber-700/85 mt-1 truncate">
+              {averageTopics.length > 0 ? averageTopics.slice(0, 2).map((t) => t.topic).join(', ') : 'Almost ready to shine'}
+            </p>
+          </div>
+          <div className="rounded-2xl border border-sky-200 bg-sky-50/75 p-5 study-card-hover">
+            <p className="text-xs font-semibold text-sky-700">Needs More Practice (&lt;60%)</p>
+            <p className="font-display text-3xl font-bold text-sky-800 tabular-nums mt-1.5">
+              {practiceTopics.length}
+            </p>
+            <p className="text-xs text-sky-700/85 mt-1 truncate">
+              {practiceTopics.length > 0 ? practiceTopics.slice(0, 2).map((t) => t.topic).join(', ') : 'No topics lagging right now'}
+            </p>
+          </div>
+        </div>
+      )}
+
       {/* Weak / Average / Strong Topic Analysis */}
       {topicRows.length > 0 && (
-        <section className="bg-white border border-slate-200 rounded-2xl p-6 space-y-4">
+        <section className="bg-white/90 backdrop-blur-md border border-indigo-100/80 shadow-sm shadow-indigo-950/5 rounded-2xl p-6 space-y-4">
           <h2 className="font-display text-lg font-bold text-slate-900">
             Topic-wise mastery breakdown
           </h2>
@@ -289,6 +358,7 @@ export function AnalyticsView({
                       {row.topic} ({row.subjectName})
                     </span>
                     <span className={`font-semibold whitespace-nowrap inline-flex items-center gap-1 tabular-nums ${textClass}`}>
+                      <span aria-hidden="true">{getScoreMood(row.avgScore).emoji}</span>
                       {row.band === 'weak' && <AlertTriangle className="w-3.5 h-3.5" />}
                       {row.band === 'strong' && <CheckCircle2 className="w-3.5 h-3.5" />}
                       {getMasteryLabel(row.band, language)} · {row.avgScore}%
@@ -430,7 +500,7 @@ export function AnalyticsView({
 
       {/* Analytics Charts */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div className="lg:col-span-7 bg-white border border-slate-200 rounded-2xl p-6">
+        <div className="lg:col-span-7 bg-white/90 backdrop-blur-md border border-indigo-100/80 shadow-sm shadow-indigo-950/5 rounded-2xl p-6">
           <h2 className="font-display text-lg font-bold text-slate-900 mb-1">
             Score progression
           </h2>
@@ -471,7 +541,7 @@ export function AnalyticsView({
           )}
         </div>
 
-        <div className="lg:col-span-5 bg-white border border-slate-200 rounded-2xl p-6">
+        <div className="lg:col-span-5 bg-white/90 backdrop-blur-md border border-indigo-100/80 shadow-sm shadow-indigo-950/5 rounded-2xl p-6">
           <h2 className="font-display text-lg font-bold text-slate-900 mb-1">
             Accuracy by difficulty
           </h2>
@@ -502,7 +572,7 @@ export function AnalyticsView({
       </div>
 
       {/* Filterable Attempt History Table */}
-      <section className="bg-white border border-slate-200 rounded-2xl p-6 space-y-5">
+      <section className="bg-white/90 backdrop-blur-md border border-indigo-100/80 shadow-sm shadow-indigo-950/5 rounded-2xl p-6 space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <h2 className="font-display text-lg font-bold text-slate-900">
             Assessment history
@@ -568,8 +638,11 @@ export function AnalyticsView({
                     <td className="py-3 px-3 text-right font-mono tabular-nums text-slate-600 whitespace-nowrap">
                       {a.correctCount}/{a.totalQuestions}
                     </td>
-                    <td className="py-3 px-3 text-right font-mono tabular-nums font-semibold text-indigo-700 whitespace-nowrap">
-                      {a.scorePercent}%
+                    <td className={`py-3 px-3 text-right font-mono tabular-nums font-semibold whitespace-nowrap ${getScoreMood(a.scorePercent).textClass}`}>
+                      <span className="inline-flex items-center gap-1">
+                        <span aria-hidden="true">{getScoreMood(a.scorePercent).emoji}</span>
+                        {a.scorePercent}%
+                      </span>
                     </td>
                     <td className="py-3 pl-3 text-right whitespace-nowrap">
                       <button

@@ -1,15 +1,24 @@
 import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { Check, MessageSquareText, Save, ClipboardCheck } from 'lucide-react';
-import { SUBJECTS, type SubjectDefinition } from '../shared/catalog';
+import {
+  DEFAULT_BTECH_CLASS,
+  SUBJECTS,
+  type BtechClassPreference,
+  type BtechSubject,
+  type SubjectDefinition,
+} from '../shared/catalog';
 import type { QuizAttemptDoc, StudentProfileDoc } from '../lib/firebase';
 import { SubjectVisual } from './SubjectVisual';
+import { BtechClassBrowser } from './BtechClassBrowser';
 import type { NavSection } from './DashboardView';
 
 interface SubjectsViewProps {
   profile: StudentProfileDoc;
   attempts: QuizAttemptDoc[];
   subjects?: SubjectDefinition[];
+  btechClass?: BtechClassPreference;
+  onChangeBtechClass?: (next: BtechClassPreference) => void;
   onSelectSubject: (subjectId: string) => Promise<void>;
   onUpdateGoal: (goal: string) => Promise<void>;
   onNavigate: (section: NavSection, topic?: string) => void;
@@ -19,6 +28,8 @@ export function SubjectsView({
   profile,
   attempts,
   subjects = SUBJECTS,
+  btechClass = DEFAULT_BTECH_CLASS,
+  onChangeBtechClass,
   onSelectSubject,
   onUpdateGoal,
   onNavigate,
@@ -54,17 +65,24 @@ export function SubjectsView({
 
   return (
     <div className="space-y-8">
-      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
-        <div>
-          <h1 className="font-display text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
-            Subjects & Learning Focus
+      <div className="study-hero-subjects relative overflow-hidden rounded-2xl p-6 sm:p-8 text-white shadow-lg shadow-sky-900/15 flex flex-col lg:flex-row lg:items-end justify-between gap-6">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-12 -right-10 w-52 h-52 rounded-full bg-teal-300/20 blur-2xl"
+        />
+        <div className="relative z-10">
+          <p className="text-xs font-semibold text-teal-100 mb-1.5">
+            B.Tech Academic Hub · 8 Branches · Sem 1–8
+          </p>
+          <h1 className="font-display text-2xl sm:text-3xl font-bold text-white tracking-tight">
+            B.Tech Curriculum & Study Focus
           </h1>
-          <p className="text-sm text-slate-600 mt-1.5 max-w-2xl">
-            Choose your active discipline to tailor your AI tutor context, quiz generator presets, and study recommendations.
+          <p className="text-sm text-sky-100/95 mt-1.5 max-w-2xl leading-relaxed">
+            Organize your 1st to Final Year semester subjects across CSE, AI & ML, Data Science, ECE, EEE, MECH, CIVIL, and other branches—customizable to your university syllabus.
           </p>
         </div>
 
-        <form onSubmit={handleSaveGoal} className="w-full lg:w-[460px] flex flex-col sm:flex-row gap-2">
+        <form onSubmit={handleSaveGoal} className="relative z-10 w-full lg:w-[460px] flex flex-col sm:flex-row gap-2">
           <input
             type="text"
             value={goalDraft}
@@ -72,18 +90,31 @@ export function SubjectsView({
             maxLength={160}
             aria-label="Personal learning goal"
             placeholder="Your learning goal (e.g., Ace Calc II midterm)"
-            className="flex-1 px-4 py-2.5 rounded-lg border border-slate-200 bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500"
+            className="flex-1 px-4 py-2.5 rounded-xl border border-white/30 bg-white/95 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-300/60"
           />
           <button
             type="submit"
             disabled={savingGoal}
-            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-slate-900 text-white text-sm font-semibold hover:bg-slate-800 transition-colors disabled:opacity-60 cursor-pointer whitespace-nowrap shrink-0"
+            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-slate-950/85 hover:bg-slate-950 text-white text-sm font-semibold study-btn-lift disabled:opacity-60 cursor-pointer whitespace-nowrap shrink-0"
           >
             {goalSaved ? <Check className="w-4 h-4 text-emerald-400" /> : <Save className="w-4 h-4" />}
             {goalSaved ? 'Saved' : savingGoal ? 'Saving...' : 'Save Goal'}
           </button>
         </form>
       </div>
+
+      {onChangeBtechClass && (
+        <BtechClassBrowser
+          value={btechClass}
+          onChange={onChangeBtechClass}
+          onLaunchSubject={async (section, subj: BtechSubject) => {
+            if (profile.selectedSubjectId !== subj.mappedSubjectId) {
+              await handlePick(subj.mappedSubjectId);
+            }
+            onNavigate(section, subj.name);
+          }}
+        />
+      )}
 
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
         {subjects.map((subject, idx) => {
@@ -103,7 +134,7 @@ export function SubjectsView({
               initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.3, delay: idx * 0.04, ease: [0.16, 1, 0.3, 1] }}
-              className={`group bg-white rounded-2xl overflow-hidden flex flex-col border transition-colors ${
+              className={`group bg-white/90 backdrop-blur-md shadow-sm shadow-indigo-950/5 rounded-2xl overflow-hidden flex flex-col border transition-colors ${
                 isSelected
                   ? 'border-indigo-500 ring-2 ring-indigo-500/15'
                   : 'border-slate-200 hover:border-slate-300'

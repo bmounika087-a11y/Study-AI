@@ -17,6 +17,7 @@ import {
 import {
   SUBJECTS,
   computeTopicMastery,
+  getLanguageMeta,
   getSubjectById,
   type AppLanguage,
   type FlashcardItem,
@@ -257,16 +258,23 @@ export function FlashcardsView({
 
   return (
     <div className="space-y-6">
-      <div className="bg-white border border-slate-200 rounded-2xl p-6 space-y-5">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <h1 className="font-display text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2.5">
-              <Layers className="w-6 h-6 text-indigo-600" />
+      <div className="bg-white/90 backdrop-blur-md border border-emerald-100/90 shadow-sm shadow-emerald-950/5 rounded-2xl overflow-hidden">
+        <div className="study-hero-flashcards px-6 py-6 sm:px-7 text-white relative overflow-hidden flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -top-12 -right-12 w-48 h-48 rounded-full bg-emerald-200/20 blur-2xl"
+          />
+          <div className="relative z-10">
+            <p className="text-xs font-semibold text-emerald-100 mb-1">
+              Memory & Spaced Recall
+            </p>
+            <h1 className="font-display text-2xl font-bold text-white tracking-tight flex items-center gap-2.5">
+              <Layers className="w-6 h-6 text-emerald-100" />
               Active Recall Flashcards
             </h1>
-            <p className="text-sm text-slate-500 mt-1">
+            <p className="text-sm text-emerald-50/95 mt-1">
               Flip interactive cards, test memory with hints, listen aloud, and track mastery in{' '}
-              {language === 'te' ? 'తెలుగు' : 'English'}.
+              {getLanguageMeta(language).nativeLabel} ({getLanguageMeta(language).label}).
             </p>
           </div>
 
@@ -274,7 +282,7 @@ export function FlashcardsView({
             value={activeSubject.id}
             onChange={(e) => onSelectSubject(e.target.value)}
             aria-label="Select subject for flashcards"
-            className="px-3.5 py-2 rounded-lg border border-slate-200 bg-slate-50 text-sm font-medium text-slate-800 cursor-pointer"
+            className="relative z-10 px-3.5 py-2 rounded-xl border border-white/30 bg-white/95 text-sm font-medium text-slate-900 cursor-pointer shrink-0"
           >
             {SUBJECTS.map((s) => (
               <option key={s.id} value={s.id}>
@@ -283,6 +291,8 @@ export function FlashcardsView({
             ))}
           </select>
         </div>
+
+        <div className="p-6 space-y-5">
 
         <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
           <div className="md:col-span-6 space-y-1.5">
@@ -322,7 +332,7 @@ export function FlashcardsView({
               type="button"
               onClick={() => void handleGenerate()}
               disabled={generating}
-              className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg study-gradient-bg text-white text-sm font-semibold hover:opacity-95 disabled:opacity-60 cursor-pointer whitespace-nowrap"
+              className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-gradient-to-r from-emerald-600 to-teal-600 study-btn-lift text-white text-sm font-semibold hover:opacity-95 disabled:opacity-60 cursor-pointer whitespace-nowrap"
             >
               {generating ? (
                 <>
@@ -374,6 +384,7 @@ export function FlashcardsView({
             {error}
           </div>
         )}
+        </div>
       </div>
 
       {/* Empty State or Interactive Deck */}
@@ -390,7 +401,7 @@ export function FlashcardsView({
       ) : (
         <div className="space-y-5">
           {/* Deck Header & Progress */}
-          <div className="bg-white border border-slate-200 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="bg-white/90 backdrop-blur-md border border-indigo-100/80 shadow-sm shadow-indigo-950/5 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="space-y-1 min-w-0">
               <h2 className="font-display text-lg font-bold text-slate-900 truncate">
                 {deck.title}
@@ -478,7 +489,7 @@ export function FlashcardsView({
                 {/* Front Face */}
                 <div
                   style={{ backfaceVisibility: 'hidden' }}
-                  className="absolute inset-0 bg-white border border-slate-200 rounded-2xl p-8 flex flex-col justify-between shadow-sm"
+                  className="absolute inset-0 bg-white/90 backdrop-blur-md border border-indigo-100/80 shadow-sm shadow-indigo-950/5 rounded-2xl p-8 flex flex-col justify-between"
                 >
                   <div className="flex items-center justify-between text-xs font-semibold text-indigo-600">
                     <span>Question · {deck.topic}</span>

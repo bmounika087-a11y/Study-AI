@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import {
   computeTopicMastery,
+  getScoreMood,
   getSubjectById,
   type AppLanguage,
 } from '../shared/catalog';
@@ -153,21 +154,28 @@ export function TeacherDashboardView({ language }: TeacherDashboardViewProps) {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-        <div>
-          <h1 className="font-display text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
+      <div className="study-hero-teacher relative overflow-hidden rounded-2xl p-6 sm:p-8 text-white shadow-lg shadow-slate-900/20 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-12 -right-12 w-56 h-56 rounded-full bg-blue-400/20 blur-2xl"
+        />
+        <div className="relative z-10">
+          <p className="text-xs font-semibold text-sky-200 mb-1">
+            Cohort Overview & Reports
+          </p>
+          <h1 className="font-display text-2xl sm:text-3xl font-bold text-white tracking-tight">
             Teacher Analytics Dashboard
           </h1>
-          <p className="text-sm text-slate-600 mt-1">
+          <p className="text-sm text-slate-200/95 mt-1">
             Live student progress, topic-wise assessment reports, and early weak-topic visibility across your cohort.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
+        <div className="relative z-10 flex flex-wrap items-center gap-2 shrink-0">
           <button
             type="button"
             onClick={() => void fetchAll()}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer whitespace-nowrap"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-white/25 bg-white/10 backdrop-blur-md text-xs font-semibold text-white hover:bg-white/20 cursor-pointer whitespace-nowrap"
           >
             <RefreshCw className="w-3.5 h-3.5" />
             Refresh
@@ -176,7 +184,7 @@ export function TeacherDashboardView({ language }: TeacherDashboardViewProps) {
             type="button"
             onClick={handleExportCsv}
             disabled={classStats.totalAssessments === 0}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg study-gradient-bg text-white text-xs font-semibold hover:opacity-95 disabled:opacity-50 cursor-pointer whitespace-nowrap"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-white text-slate-900 text-xs font-bold shadow-md hover:bg-blue-50 study-btn-lift disabled:opacity-50 cursor-pointer whitespace-nowrap"
           >
             <Download className="w-3.5 h-3.5" />
             Export CSV Report
@@ -192,25 +200,30 @@ export function TeacherDashboardView({ language }: TeacherDashboardViewProps) {
 
       {/* Class KPI Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white border border-slate-200 rounded-xl p-5">
+        <div className="bg-white/90 backdrop-blur-md border border-indigo-100/80 shadow-sm shadow-indigo-950/5 rounded-xl p-5">
           <p className="text-xs font-medium text-slate-500">Registered Students</p>
           <p className="font-display text-3xl font-bold text-slate-900 tabular-nums mt-2">
             {classStats.totalStudents}
           </p>
         </div>
-        <div className="bg-white border border-slate-200 rounded-xl p-5">
+        <div className="bg-white/90 backdrop-blur-md border border-indigo-100/80 shadow-sm shadow-indigo-950/5 rounded-xl p-5">
           <p className="text-xs font-medium text-slate-500">Total Assessments</p>
           <p className="font-display text-3xl font-bold text-slate-900 tabular-nums mt-2">
             {classStats.totalAssessments}
           </p>
         </div>
-        <div className="bg-white border border-slate-200 rounded-xl p-5">
+        <div className="bg-white/90 backdrop-blur-md border border-indigo-100/80 shadow-sm shadow-indigo-950/5 rounded-xl p-5">
           <p className="text-xs font-medium text-slate-500">Class Average Score</p>
-          <p className="font-display text-3xl font-bold text-slate-900 tabular-nums mt-2">
-            {classStats.totalAssessments > 0 ? `${classStats.avgScore}%` : '—'}
+          <p className="font-display text-3xl font-bold text-slate-900 tabular-nums mt-2 flex items-center gap-2">
+            <span>{classStats.totalAssessments > 0 ? `${classStats.avgScore}%` : '—'}</span>
+            {classStats.totalAssessments > 0 && (
+              <span className="text-2xl" role="img" aria-label={getScoreMood(classStats.avgScore).label}>
+                {getScoreMood(classStats.avgScore).emoji}
+              </span>
+            )}
           </p>
         </div>
-        <div className="bg-white border border-slate-200 rounded-xl p-5">
+        <div className="bg-white/90 backdrop-blur-md border border-indigo-100/80 shadow-sm shadow-indigo-950/5 rounded-xl p-5">
           <p className="text-xs font-medium text-slate-500">Weak Topics (&lt;60%)</p>
           <p className="font-display text-3xl font-bold text-rose-600 tabular-nums mt-2">
             {classStats.weakTopics.length}
@@ -231,7 +244,7 @@ export function TeacherDashboardView({ language }: TeacherDashboardViewProps) {
       ) : (
         <>
           {/* Class-Wide Topic Performance Chart */}
-          <div className="bg-white border border-slate-200 rounded-2xl p-6">
+          <div className="bg-white/90 backdrop-blur-md border border-indigo-100/80 shadow-sm shadow-indigo-950/5 rounded-2xl p-6">
             <h2 className="font-display text-lg font-bold text-slate-900 mb-1">
               Class-wide topic mastery
             </h2>
@@ -271,7 +284,7 @@ export function TeacherDashboardView({ language }: TeacherDashboardViewProps) {
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             {/* Student Roster Table */}
-            <div className="lg:col-span-5 bg-white border border-slate-200 rounded-2xl p-6 space-y-4">
+            <div className="lg:col-span-5 bg-white/90 backdrop-blur-md border border-indigo-100/80 shadow-sm shadow-indigo-950/5 rounded-2xl p-6 space-y-4">
               <div className="flex items-center justify-between gap-3">
                 <h2 className="font-display text-lg font-bold text-slate-900">Students</h2>
                 <div className="relative">
@@ -315,7 +328,8 @@ export function TeacherDashboardView({ language }: TeacherDashboardViewProps) {
                           {report.attempts.length} quizzes
                         </p>
                       </div>
-                      <span className="font-mono tabular-nums text-sm font-bold text-indigo-700 shrink-0">
+                      <span className={`font-mono tabular-nums text-sm font-bold shrink-0 inline-flex items-center gap-1 ${avg !== null ? getScoreMood(avg).textClass : 'text-slate-400'}`}>
+                        {avg !== null && <span aria-hidden="true">{getScoreMood(avg).emoji}</span>}
                         {avg !== null ? `${avg}%` : '—'}
                       </span>
                     </button>
@@ -330,7 +344,7 @@ export function TeacherDashboardView({ language }: TeacherDashboardViewProps) {
                 key={selectedReport.profile.uid}
                 initial={{ opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
-                className="lg:col-span-7 bg-white border border-slate-200 rounded-2xl p-6 space-y-6"
+                className="lg:col-span-7 bg-white/90 backdrop-blur-md border border-indigo-100/80 shadow-sm shadow-indigo-950/5 rounded-2xl p-6 space-y-6"
               >
                 <div className="flex flex-wrap items-start justify-between gap-4 pb-4 border-b border-slate-100">
                   <div>
@@ -416,6 +430,7 @@ export function TeacherDashboardView({ language }: TeacherDashboardViewProps) {
                                 </span>
                               </span>
                               <span className={`font-semibold whitespace-nowrap tabular-nums inline-flex items-center gap-1 ${textColor}`}>
+                                <span aria-hidden="true">{getScoreMood(row.avgScore).emoji}</span>
                                 {row.band === 'weak' && <AlertTriangle className="w-3.5 h-3.5" />}
                                 {row.band === 'strong' && <CheckCircle2 className="w-3.5 h-3.5" />}
                                 {getMasteryLabel(row.band, language)} · {row.avgScore}%

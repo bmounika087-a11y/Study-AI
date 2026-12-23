@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
-import { motion } from 'framer-motion';
+import { AnimatePresence, motion } from 'framer-motion';
 import {
   BookmarkPlus,
   Check,
@@ -10,12 +10,14 @@ import {
   History,
   Loader2,
   Map as MapIcon,
+  Sparkles,
   Square,
   Trash2,
   Volume2,
 } from 'lucide-react';
 import {
   SUBJECTS,
+  getLanguageMeta,
   getSubjectById,
   type AppLanguage,
   type DocumentAnalysisMode,
@@ -55,15 +57,34 @@ const IMAGE_EXTENSIONS = new Set(['png', 'jpg', 'jpeg', 'webp']);
 
 const ACTION_MODES: Array<{
   id: DocumentAnalysisMode;
-  label: string;
-  teLabel: string;
+  labels: Record<AppLanguage, string>;
   desc: string;
 }> = [
-  { id: 'summary', label: 'Quick Summary', teLabel: 'త్వరిత సారాంశం', desc: 'Crisp recap & bullets' },
-  { id: 'notes', label: 'Study Notes', teLabel: 'స్టడీ నోట్స్', desc: 'Exam-ready Markdown' },
-  { id: 'questions', label: 'Practice Q&A', teLabel: 'ప్రాక్టీస్ ప్రశ్నలు', desc: 'MCQs + answer key' },
-  { id: 'explain', label: 'Explain Simply', teLabel: 'సులభ వివరణ', desc: 'Easy analogies & steps' },
-  { id: 'roadmap', label: 'Create Roadmap', teLabel: 'రోడ్‌మ్యాప్ సృష్టించు', desc: '4-phase study path' },
+  {
+    id: 'summary',
+    labels: { en: 'Quick Summary', te: 'త్వరిత సారాంశం', hi: 'त्वरित सारांश', ta: 'சுருக்கமான பார்வை' },
+    desc: 'Crisp recap & bullets',
+  },
+  {
+    id: 'notes',
+    labels: { en: 'Study Notes', te: 'స్టడీ నోట్స్', hi: 'अध्ययन नोट्स', ta: 'படிப்புக் குறிப்புகள்' },
+    desc: 'Exam-ready Markdown',
+  },
+  {
+    id: 'questions',
+    labels: { en: 'Practice Q&A', te: 'ప్రాక్టీస్ ప్రశ్నలు', hi: 'अभ्यास प्रश्न', ta: 'பயிற்சி வினாக்கள்' },
+    desc: 'MCQs + answer key',
+  },
+  {
+    id: 'explain',
+    labels: { en: 'Explain Simply', te: 'సులభ వివరణ', hi: 'सरल व्याख्या', ta: 'எளிய விளக்கம்' },
+    desc: 'Easy analogies & steps',
+  },
+  {
+    id: 'roadmap',
+    labels: { en: 'Create Roadmap', te: 'రోడ్‌మ్యాప్ సృష్టించు', hi: 'रोडमैप बनाएं', ta: 'வழிகாட்டி உருவாக்கு' },
+    desc: '4-phase study path',
+  },
 ];
 
 function inferMime(file: File): string {
@@ -368,16 +389,23 @@ export function DocumentsView({
 
   return (
     <div className="space-y-6">
-      <div className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <h1 className="font-display text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight flex items-center gap-2.5">
-              <FileUp className="w-6 h-6 text-indigo-600" />
+      <div className="bg-white/90 backdrop-blur-md border border-slate-200/90 shadow-sm shadow-indigo-950/5 rounded-2xl overflow-hidden">
+        <div className="study-hero-documents px-6 py-6 sm:px-8 sm:py-7 text-white relative overflow-hidden flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -top-12 -right-12 w-52 h-52 rounded-full bg-indigo-300/20 blur-2xl"
+          />
+          <div className="relative z-10">
+            <p className="text-xs font-semibold text-indigo-100 mb-1">
+              Upload Notes & Syllabus Analyzer
+            </p>
+            <h1 className="font-display text-2xl sm:text-3xl font-bold text-white tracking-tight flex items-center gap-2.5">
+              <FileUp className="w-6 h-6 text-indigo-200" />
               Document Upload & AI Studio
             </h1>
-            <p className="text-sm text-slate-600 mt-1">
+            <p className="text-sm text-slate-100/95 mt-1 max-w-2xl leading-relaxed">
               Upload PDFs, syllabus files, note photos, or text notes to generate quick summaries, study notes, practice questions, a 4-phase roadmap, and voice readouts in{' '}
-              {language === 'te' ? 'తెలుగు' : 'English'}.
+              {getLanguageMeta(language).nativeLabel} ({getLanguageMeta(language).label}).
             </p>
           </div>
 
@@ -385,7 +413,7 @@ export function DocumentsView({
             value={profile.selectedSubjectId}
             onChange={(e) => void onSelectSubject(e.target.value)}
             aria-label="Select subject for uploaded document"
-            className="px-3.5 py-2 rounded-lg border border-slate-200 bg-slate-50 text-sm font-medium text-slate-800 cursor-pointer shrink-0"
+            className="relative z-10 px-3.5 py-2 rounded-xl border border-white/30 bg-white/95 text-sm font-medium text-slate-900 cursor-pointer shrink-0"
           >
             {SUBJECTS.map((s) => (
               <option key={s.id} value={s.id}>
@@ -394,6 +422,8 @@ export function DocumentsView({
             ))}
           </select>
         </div>
+
+        <div className="p-6 sm:p-8 space-y-6">
 
         {/* Upload Dropzone */}
         <input
@@ -408,9 +438,13 @@ export function DocumentsView({
         />
 
         {!uploaded ? (
-          <div
+          <motion.div
             role="button"
             tabIndex={0}
+            animate={{ scale: dragging ? 1.01 : 1 }}
+            whileHover={{ scale: 1.005 }}
+            whileTap={{ scale: 0.995 }}
+            transition={{ duration: 0.18 }}
             onClick={() => fileInputRef.current?.click()}
             onKeyDown={(e) => {
               if (e.key === 'Enter' || e.key === ' ') {
@@ -430,18 +464,24 @@ export function DocumentsView({
             }}
             className={`border-2 border-dashed rounded-2xl p-10 text-center transition-colors cursor-pointer ${
               dragging
-                ? 'border-indigo-500 bg-indigo-50/60'
-                : 'border-slate-300 bg-slate-50/70 hover:border-indigo-400 hover:bg-indigo-50/30'
+                ? 'border-indigo-500 bg-indigo-50/75 shadow-sm shadow-indigo-500/15'
+                : 'border-indigo-200/90 bg-indigo-50/25 hover:border-indigo-400 hover:bg-indigo-50/45'
             }`}
           >
-            <FileUp className="w-9 h-9 text-indigo-500 mx-auto mb-3" />
+            <motion.div
+              animate={{ y: dragging ? -4 : 0 }}
+              transition={{ duration: 0.18 }}
+              className="w-14 h-14 rounded-2xl bg-indigo-50 border border-indigo-100 text-indigo-600 flex items-center justify-center mx-auto mb-3 shadow-xs"
+            >
+              <FileUp className="w-7 h-7" />
+            </motion.div>
             <p className="text-sm font-bold text-slate-900">
-              Click to upload or drag and drop a document
+              {dragging ? 'Drop your document to analyze' : 'Click to upload or drag and drop a document'}
             </p>
             <p className="text-xs text-slate-500 mt-1">
               Supports PDF, PNG / JPG / WEBP note photos, TXT, Markdown, and CSV (max 5 MB)
             </p>
-          </div>
+          </motion.div>
         ) : (
           <div className="p-4 rounded-xl border border-indigo-200 bg-indigo-50/55 flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
@@ -495,7 +535,11 @@ export function DocumentsView({
             placeholder={
               language === 'te'
                 ? 'ఉదా: ముఖ్య సూత్రాలను లేదా యూనిట్ 2 పై దృష్టి పెట్టండి...'
-                : 'e.g. Focus on Unit 2 definitions or exam-important formulas...'
+                : language === 'hi'
+                  ? 'उदा: यूनिट 2 की परिभाषाओं या मुख्य सूत्रों पर ध्यान दें...'
+                  : language === 'ta'
+                    ? 'எ.கா: அலகு 2 வரையறைகள் அல்லது முக்கிய சூத்திரங்களில் கவனம் செலுத்து...'
+                    : 'e.g. Focus on Unit 2 definitions or exam-important formulas...'
             }
             className="w-full px-3.5 py-2.5 rounded-lg border border-slate-200 bg-white text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-500"
           />
@@ -520,7 +564,7 @@ export function DocumentsView({
               >
                 <div className="flex items-center justify-between gap-1">
                   <span className="text-xs font-bold text-slate-900">
-                    {language === 'te' ? m.teLabel : m.label}
+                    {m.labels[language]}
                   </span>
                   {isLoading && <Loader2 className="w-3.5 h-3.5 animate-spin text-indigo-600 shrink-0" />}
                 </div>
@@ -530,11 +574,44 @@ export function DocumentsView({
           })}
         </div>
 
+        <AnimatePresence initial={false}>
+          {busyMode && (
+            <motion.div
+              initial={{ opacity: 0, y: -6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.2 }}
+              className="rounded-xl border border-indigo-200/80 bg-indigo-50/75 p-4 space-y-2.5 overflow-hidden"
+            >
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <Sparkles className="w-4 h-4 text-indigo-600 shrink-0" />
+                  <p className="text-xs font-semibold text-indigo-900 truncate">
+                    Preparing{' '}
+                    {ACTION_MODES.find((m) => m.id === busyMode)?.labels[language] ?? 'analysis'}{' '}
+                    in {getLanguageMeta(language).nativeLabel}
+                  </p>
+                </div>
+                <Loader2 className="w-4 h-4 text-indigo-600 animate-spin shrink-0" />
+              </div>
+              <div className="h-1.5 w-full rounded-full bg-indigo-200/60 overflow-hidden">
+                <motion.div
+                  className="h-full w-full study-gradient-bg origin-left"
+                  initial={{ scaleX: 0.15, opacity: 0.85 }}
+                  animate={{ scaleX: [0.2, 0.78, 0.45, 0.92], opacity: [0.85, 1, 0.9, 1] }}
+                  transition={{ duration: 2.2, repeat: Infinity, repeatType: 'mirror', ease: 'easeInOut' }}
+                />
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
         {error && (
           <div role="alert" className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700">
             {error}
           </div>
         )}
+        </div>
       </div>
 
       {/* Analysis Result Panel */}
@@ -542,13 +619,13 @@ export function DocumentsView({
         <motion.div
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
-          className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 space-y-5"
+          className="bg-white/90 backdrop-blur-md border border-indigo-100/80 shadow-sm shadow-indigo-950/5 rounded-2xl p-6 sm:p-8 space-y-5"
         >
           <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-100 pb-4">
             <div className="min-w-0">
               <h2 className="font-display text-xl font-bold text-slate-900">{result.title}</h2>
               <p className="text-xs text-slate-500 mt-0.5">
-                {subject.name} · {result.language === 'te' ? 'తెలుగు' : 'English'}
+                {subject.name} · {getLanguageMeta(result.language).nativeLabel}
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -654,7 +731,7 @@ export function DocumentsView({
       )}
 
       {/* Saved Document History */}
-      <div className="bg-white border border-slate-200 rounded-2xl p-6 space-y-4">
+      <div className="bg-white/90 backdrop-blur-md border border-indigo-100/80 shadow-sm shadow-indigo-950/5 rounded-2xl p-6 space-y-4">
         <div className="flex items-center justify-between gap-2">
           <h2 className="font-display text-lg font-bold text-slate-900 flex items-center gap-2">
             <History className="w-5 h-5 text-indigo-600" />
@@ -699,7 +776,7 @@ export function DocumentsView({
                   <p className="text-sm font-semibold text-slate-900 truncate">{item.title}</p>
                   <p className="text-xs text-slate-500 truncate tabular-nums">
                     {item.subjectName} · {item.fileName} · {formatBytes(item.sizeBytes)} ·{' '}
-                    {item.language === 'te' ? 'తెలుగు' : 'EN'}
+                    {getLanguageMeta(item.language).shortLabel}
                   </p>
                 </button>
                 <button

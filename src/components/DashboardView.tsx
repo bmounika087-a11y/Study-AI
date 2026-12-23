@@ -18,24 +18,35 @@ import {
   BarChart3,
   BookOpen,
   CheckCircle2,
+  Circle,
   ClipboardCheck,
   Clock,
   Compass,
   Eye,
   FileText,
   FileUp,
+  Flame,
   Layers,
   Map as MapIcon,
   MessageSquareText,
   Pause,
   Play,
   RotateCcw,
+  Trophy,
 } from 'lucide-react';
 import {
+  BTECH_BRANCHES,
+  DEFAULT_BTECH_CLASS,
   SUBJECTS,
   computeTopicMastery,
+  getLanguageMeta,
+  getPerformanceMotivation,
+  getQuizAchievement,
+  getScoreMood,
   getSubjectById,
   type AppLanguage,
+  type BtechClassPreference,
+  type BtechSubject,
   type SubjectDefinition,
 } from '../shared/catalog';
 import { getMasteryLabel } from '../shared/i18n';
@@ -47,6 +58,7 @@ import {
 } from '../lib/firebase';
 import type { ProgressSummaryResponse } from '../lib/api';
 import { SubjectVisual } from './SubjectVisual';
+import { BtechClassBrowser } from './BtechClassBrowser';
 
 export type NavSection =
   | 'dashboard'
@@ -69,6 +81,8 @@ interface DashboardViewProps {
   contentCount: number;
   language: AppLanguage;
   progressSummary?: ProgressSummaryResponse | null;
+  btechClass?: BtechClassPreference;
+  onChangeBtechClass?: (next: BtechClassPreference) => void;
   onNavigate: (section: NavSection, topic?: string) => void;
   onSelectSubject: (subjectId: string) => void;
   onMinutesLogged: (addedMinutes: number) => void;
@@ -87,6 +101,8 @@ export function DashboardView({
   contentCount,
   language,
   progressSummary,
+  btechClass = DEFAULT_BTECH_CLASS,
+  onChangeBtechClass,
   onNavigate,
   onSelectSubject,
   onMinutesLogged,
@@ -361,9 +377,9 @@ export function DashboardView({
         unlocked: metrics.completedGoals >= 1,
       },
       {
-        title: 'Bilingual Learner',
-        desc: 'Switch to Telugu study mode',
-        unlocked: language === 'te',
+        title: 'Multilingual Learner',
+        desc: 'Study in Telugu, Hindi, or Tamil',
+        unlocked: language !== 'en',
       },
     ],
     [metrics, contentCount, language],
@@ -397,6 +413,82 @@ export function DashboardView({
   }, [attempts]);
 
   const firstName = profile.displayName.split(' ')[0] || 'Student';
+  const languageMeta = getLanguageMeta(language);
+  const overallMood =
+    metrics.totalQuizzes > 0 ? getScoreMood(metrics.averageScore) : null;
+  const overallAchievement =
+    metrics.totalQuizzes > 0 ? getQuizAchievement(metrics.averageScore) : null;
+  const motivationLine = useMemo(
+    () => getPerformanceMotivation(attempts, activeSubject.name),
+    [attempts, activeSubject.name],
+  );
+  const activeBranch =
+    BTECH_BRANCHES.find((b) => b.id === btechClass.branchId) ?? BTECH_BRANCHES[0];
+  const handleLaunchBtechSubject = (targetSection: NavSection, subj: BtechSubject) => {
+    navigateWithSubject(targetSection, subj.name, subj.mappedSubjectId);
+  };
+
+  // Daily Learning Challenges (persisted per calendar day in localStorage)
+  const todayKey = useMemo(() => new Date().toISOString().slice(0, 10), []);
+  const challengeStorageKey = `studyai_daily_challenges_${todayKey}`;
+  const [completedChallenges, setCompletedChallenges] = useState<string[]>(() => {
+    try {
+      const raw = window.localStorage.getItem(challengeStorageKey);
+      const parsed = raw ? (JSON.parse(raw) as unknown) : [];
+      return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === 'string') : [];
+    } catch {
+      return [];
+    }
+  });
+
+  const toggleChallenge = (id: string) => {
+    setCompletedChallenges((prev) => {
+      const next = prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id];
+      try {
+        window.localStorage.setItem(challengeStorageKey, JSON.stringify(next));
+      } catch {
+        // Non-fatal
+      }
+      return next;
+    });
+  };
+
+  const dailyChallenges = useMemo(
+    () => [
+      {
+        id: 'quick_quiz',
+        title: `Complete 1 quick quiz in ${activeSubject.shortName}`,
+        cta: 'Quiz',
+        section: 'quiz' as NavSection,
+        topic: weakTopics[0]?.topic || activeSubject.topics[0],
+      },
+      {
+        id: 'flashcard_sprint',
+        title: 'Flip 5 active-recall flashcards',
+        cta: 'Cards',
+        section: 'flashcards' as NavSection,
+        topic: activeSubject.topics[0],
+      },
+      {
+        id: 'visual_concept',
+        title: 'Explore 1 concept visually with diagrams',
+        cta: 'Visual Lab',
+        section: 'visual' as NavSection,
+        topic: weakTopics[0]?.topic || activeSubject.topics[0],
+      },
+      {
+        id: 'ask_tutor',
+        title: 'Ask the AI Tutor one tricky doubt',
+        cta: 'Ask AI',
+        section: 'tutor' as NavSection,
+        topic: activeSubject.topics[0],
+      },
+    ],
+    [activeSubject.shortName, activeSubject.topics, weakTopics],
+  );
+  const dailyDoneCount = dailyChallenges.filter((c) => completedChallenges.includes(c.id)).length;
+  const dailyPercent = Math.round((dailyDoneCount / dailyChallenges.length) * 100);
+
   const ringRadius = 42;
   const ringCircumference = 2 * Math.PI * ringRadius;
   const ringOffset = readiness
@@ -405,17 +497,66 @@ export function DashboardView({
 
   return (
     <div className="space-y-8">
+      {/* Starting Page Colorful Welcome & Performance Banner */}
+      <motion.section
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
+        className="study-welcome-banner relative overflow-hidden rounded-2xl p-6 sm:p-7 text-white shadow-lg shadow-indigo-900/15 flex flex-col md:flex-row md:items-center justify-between gap-5"
+      >
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-14 -right-12 w-56 h-56 rounded-full bg-amber-300/20 blur-2xl"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -bottom-16 left-1/3 w-64 h-64 rounded-full bg-sky-300/20 blur-2xl"
+        />
+
+        <div className="relative z-10 flex items-start sm:items-center gap-4 min-w-0">
+          <div
+            className="w-14 h-14 rounded-2xl bg-white/15 backdrop-blur-md border border-white/25 shadow-sm flex items-center justify-center text-3xl shrink-0"
+            aria-hidden="true"
+          >
+            {overallMood ? overallMood.emoji : '🎓'}
+          </div>
+          <div className="min-w-0 space-y-1">
+            <p className="text-xs font-semibold text-blue-100">
+              {activeBranch.code} · Year {btechClass.year} · Sem {btechClass.semester} · {languageMeta.nativeLabel}
+              {overallAchievement ? ` · ${overallAchievement.title}` : ''}
+            </p>
+            <h2 className="font-display text-lg sm:text-xl font-bold text-white">
+              {overallMood
+                ? `Welcome back, ${firstName} — ${metrics.averageScore}% average`
+                : `Welcome, ${firstName} — Start your B.Tech journey`}
+            </h2>
+            <p className="text-xs sm:text-sm text-indigo-100/95 leading-relaxed max-w-2xl">
+              {motivationLine}
+            </p>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => onNavigate('quiz')}
+          className="relative z-10 inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-white text-indigo-900 text-xs sm:text-sm font-bold shadow-md hover:bg-blue-50 study-btn-lift cursor-pointer whitespace-nowrap shrink-0"
+        >
+          Start Quiz
+          <ArrowRight className="w-4 h-4" />
+        </button>
+      </motion.section>
+
       {/* Welcome & Active Subject Split */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
         <motion.div
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
-          className="lg:col-span-7 bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 flex flex-col justify-between"
+          className="lg:col-span-7 bg-white/90 backdrop-blur-md border border-indigo-100/80 shadow-sm shadow-indigo-950/5 rounded-2xl p-6 sm:p-8 flex flex-col justify-between"
         >
           <div>
             <p className="text-sm font-medium text-indigo-600 mb-2">
-              {activeSubject.name} · {language === 'te' ? 'తెలుగు' : 'English'} mode
+              {activeSubject.name} · {languageMeta.nativeLabel} mode
             </p>
             <h1 className="font-display text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight mb-3">
               Welcome back, {firstName}
@@ -481,7 +622,7 @@ export function DashboardView({
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.35, delay: 0.05, ease: [0.16, 1, 0.3, 1] }}
-          className="lg:col-span-5 group bg-white border border-slate-200 rounded-2xl overflow-hidden flex flex-col"
+          className="lg:col-span-5 group bg-white/90 backdrop-blur-md border border-indigo-100/80 shadow-sm shadow-indigo-950/5 rounded-2xl overflow-hidden flex flex-col"
         >
           <SubjectVisual subject={activeSubject} className="h-40 sm:h-44 lg:h-full lg:min-h-[175px]" />
           <div className="p-5 flex items-center justify-between gap-4 bg-white">
@@ -509,7 +650,7 @@ export function DashboardView({
       {/* Command Center Row: Exam Readiness + Next Best Action + Focus Timer */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
         {/* Exam Readiness Gauge */}
-        <div className="lg:col-span-4 bg-white border border-slate-200 rounded-2xl p-6 flex flex-col justify-between">
+        <div className="lg:col-span-4 bg-white/90 backdrop-blur-md border border-indigo-100/80 shadow-sm shadow-indigo-950/5 rounded-2xl p-6 flex flex-col justify-between">
           <div>
             <h2 className="font-display text-base font-bold text-slate-900">
               Exam readiness
@@ -607,7 +748,7 @@ export function DashboardView({
         </div>
 
         {/* Pomodoro Focus Study Timer */}
-        <div className="lg:col-span-4 bg-white border border-slate-200 rounded-2xl p-6 flex flex-col justify-between">
+        <div className="lg:col-span-4 bg-white/90 backdrop-blur-md border border-indigo-100/80 shadow-sm shadow-indigo-950/5 rounded-2xl p-6 flex flex-col justify-between">
           <div className="flex items-center justify-between gap-2">
             <h2 className="font-display text-base font-bold text-slate-900 flex items-center gap-2">
               <Clock className="w-4 h-4 text-indigo-600" />
@@ -676,14 +817,21 @@ export function DashboardView({
         <button
           type="button"
           onClick={() => onNavigate('analytics')}
-          className="text-left bg-white border border-slate-200 hover:border-indigo-300 rounded-xl p-5 transition-colors cursor-pointer"
+          className="text-left bg-white/90 backdrop-blur-md border border-indigo-100/80 shadow-sm shadow-indigo-950/5 hover:border-indigo-300 rounded-xl p-5 study-card-hover cursor-pointer"
         >
           <p className="text-xs font-medium text-slate-500">Average Score</p>
-          <p className="font-display text-3xl font-bold text-slate-900 tabular-nums mt-2">
-            {metrics.totalQuizzes > 0 ? `${metrics.averageScore}%` : '—'}
+          <p className="font-display text-3xl font-bold text-slate-900 tabular-nums mt-2 flex items-center gap-2">
+            <span>{metrics.totalQuizzes > 0 ? `${metrics.averageScore}%` : '—'}</span>
+            {overallMood && (
+              <span className="text-2xl" role="img" aria-label={overallMood.label}>
+                {overallMood.emoji}
+              </span>
+            )}
           </p>
           <p className="text-xs text-slate-500 mt-1">
-            {metrics.totalQuizzes > 0 ? `${metrics.totalQuizzes} assessed quizzes` : 'No quizzes yet'}
+            {metrics.totalQuizzes > 0
+              ? `${metrics.totalQuizzes} quizzes · ${overallMood?.label}`
+              : 'No quizzes yet'}
           </p>
         </button>
 
@@ -694,7 +842,7 @@ export function DashboardView({
               ? navigateWithSubject('quiz', weakTopics[0].topic, weakTopics[0].subjectId)
               : onNavigate('quiz')
           }
-          className="text-left bg-white border border-slate-200 hover:border-rose-300 rounded-xl p-5 transition-colors cursor-pointer"
+          className="text-left bg-white/90 backdrop-blur-md border border-indigo-100/80 shadow-sm shadow-indigo-950/5 hover:border-rose-300 rounded-xl p-5 study-card-hover cursor-pointer"
         >
           <p className="text-xs font-medium text-slate-500">Weak Topics</p>
           <p className="font-display text-3xl font-bold text-rose-600 tabular-nums mt-2">
@@ -708,7 +856,7 @@ export function DashboardView({
         <button
           type="button"
           onClick={() => onNavigate('roadmap')}
-          className="text-left bg-white border border-slate-200 hover:border-indigo-300 rounded-xl p-5 transition-colors cursor-pointer"
+          className="text-left bg-white/90 backdrop-blur-md border border-indigo-100/80 shadow-sm shadow-indigo-950/5 hover:border-indigo-300 rounded-xl p-5 study-card-hover cursor-pointer"
         >
           <p className="text-xs font-medium text-slate-500">Study Minutes</p>
           <p className="font-display text-3xl font-bold text-slate-900 tabular-nums mt-2">
@@ -722,7 +870,7 @@ export function DashboardView({
         <button
           type="button"
           onClick={() => onNavigate('analytics')}
-          className="text-left bg-white border border-slate-200 hover:border-indigo-300 rounded-xl p-5 transition-colors cursor-pointer"
+          className="text-left bg-white/90 backdrop-blur-md border border-indigo-100/80 shadow-sm shadow-indigo-950/5 hover:border-indigo-300 rounded-xl p-5 study-card-hover cursor-pointer"
         >
           <p className="text-xs font-medium text-slate-500">Recommendations</p>
           <p className="font-display text-3xl font-bold text-slate-900 tabular-nums mt-2">
@@ -776,7 +924,7 @@ export function DashboardView({
 
       {/* Charts Row */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div className="lg:col-span-7 bg-white border border-slate-200 rounded-2xl p-6">
+        <div className="lg:col-span-7 bg-white/90 backdrop-blur-md border border-indigo-100/80 shadow-sm shadow-indigo-950/5 rounded-2xl p-6">
           <div className="flex items-center justify-between mb-6">
             <div>
               <h2 className="font-display text-lg font-bold text-slate-900">
@@ -847,7 +995,7 @@ export function DashboardView({
           )}
         </div>
 
-        <div className="lg:col-span-5 bg-white border border-slate-200 rounded-2xl p-6">
+        <div className="lg:col-span-5 bg-white/90 backdrop-blur-md border border-indigo-100/80 shadow-sm shadow-indigo-950/5 rounded-2xl p-6">
           <h2 className="font-display text-lg font-bold text-slate-900">
             Subject mastery
           </h2>
@@ -875,9 +1023,97 @@ export function DashboardView({
         </div>
       </div>
 
+      {/* Daily Learning Challenges & Motivation Strip */}
+      <motion.section
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
+        className="bg-white/90 backdrop-blur-md border border-indigo-100/80 shadow-sm shadow-indigo-950/5 rounded-2xl p-6 space-y-5"
+      >
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="space-y-1">
+            <h2 className="font-display text-lg font-bold text-slate-900 flex items-center gap-2">
+              <Flame className="w-5 h-5 text-amber-500" />
+              Daily Learning Challenges
+            </h2>
+            <p className="text-xs text-slate-500">
+              Small, low-pressure goals to build momentum · Day {profile.streakDays} study streak
+            </p>
+          </div>
+          <div className="flex items-center gap-3 shrink-0">
+            <span className="text-xs font-semibold text-indigo-700 tabular-nums">
+              {dailyDoneCount}/{dailyChallenges.length} completed ({dailyPercent}%)
+            </span>
+            {dailyDoneCount === dailyChallenges.length && (
+              <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-700">
+                <Trophy className="w-4 h-4 text-amber-500" />
+                Daily Goal Reached!
+              </span>
+            )}
+          </div>
+        </div>
+
+        <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
+          <motion.div
+            initial={false}
+            animate={{ width: `${dailyPercent}%` }}
+            transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
+            className="h-full study-gradient-bg rounded-full"
+          />
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          {dailyChallenges.map((challenge) => {
+            const done = completedChallenges.includes(challenge.id);
+            return (
+              <div
+                key={challenge.id}
+                className={`p-3.5 rounded-xl border flex items-center justify-between gap-3 transition-colors ${
+                  done
+                    ? 'border-emerald-200 bg-emerald-50/50'
+                    : 'border-slate-200 bg-slate-50/40 hover:border-indigo-200'
+                }`}
+              >
+                <button
+                  type="button"
+                  onClick={() => toggleChallenge(challenge.id)}
+                  className="flex items-center gap-3 text-left min-w-0 flex-1 cursor-pointer"
+                >
+                  {done ? (
+                    <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
+                  ) : (
+                    <Circle className="w-5 h-5 text-slate-300 shrink-0" />
+                  )}
+                  <span
+                    className={`text-xs sm:text-sm font-medium truncate ${
+                      done ? 'text-emerald-800 line-through' : 'text-slate-800'
+                    }`}
+                  >
+                    {challenge.title}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onNavigate(challenge.section, challenge.topic)}
+                  className="text-xs font-semibold text-indigo-600 hover:text-violet-700 shrink-0 cursor-pointer whitespace-nowrap"
+                >
+                  {challenge.cta}
+                </button>
+              </div>
+            );
+          })}
+        </div>
+
+        {dailyDoneCount === dailyChallenges.length && (
+          <p className="text-xs font-medium text-emerald-700">
+            Amazing consistency today, {firstName}! Every small step compounds into semester mastery.
+          </p>
+        )}
+      </motion.section>
+
       {/* Achievements & Topic Mastery Progress */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div className="lg:col-span-6 bg-white border border-slate-200 rounded-2xl p-6 space-y-4">
+        <div className="lg:col-span-6 bg-white/90 backdrop-blur-md border border-indigo-100/80 shadow-sm shadow-indigo-950/5 rounded-2xl p-6 space-y-4">
           <div className="flex items-center justify-between">
             <h2 className="font-display text-lg font-bold text-slate-900 flex items-center gap-2">
               <Award className="w-5 h-5 text-indigo-600" />
@@ -909,7 +1145,7 @@ export function DashboardView({
           </div>
         </div>
 
-        <div className="lg:col-span-6 bg-white border border-slate-200 rounded-2xl p-6 space-y-4">
+        <div className="lg:col-span-6 bg-white/90 backdrop-blur-md border border-indigo-100/80 shadow-sm shadow-indigo-950/5 rounded-2xl p-6 space-y-4">
           <div className="flex items-center justify-between">
             <h2 className="font-display text-lg font-bold text-slate-900">
               Topic mastery status
@@ -961,7 +1197,8 @@ export function DashboardView({
                     <div className="flex items-center justify-between text-xs gap-2">
                       <span className="font-semibold text-slate-800 truncate">{row.topic}</span>
                       <div className="flex items-center gap-2.5 shrink-0">
-                        <span className={`font-semibold tabular-nums whitespace-nowrap ${labelClass}`}>
+                        <span className={`font-semibold tabular-nums whitespace-nowrap inline-flex items-center gap-1 ${labelClass}`}>
+                          <span aria-hidden="true">{getScoreMood(row.avgScore).emoji}</span>
                           {getMasteryLabel(row.band, language)} · {row.avgScore}%
                         </span>
                         <button
@@ -989,7 +1226,7 @@ export function DashboardView({
 
       {/* Recent Activity & Quick Launch */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div className="lg:col-span-5 bg-white border border-slate-200 rounded-2xl p-6 space-y-4">
+        <div className="lg:col-span-5 bg-white/90 backdrop-blur-md border border-indigo-100/80 shadow-sm shadow-indigo-950/5 rounded-2xl p-6 space-y-4">
           <div className="flex items-center justify-between">
             <h2 className="font-display text-lg font-bold text-slate-900">
               Recent activity
@@ -1020,7 +1257,8 @@ export function DashboardView({
                     <p className="text-xs text-slate-500 truncate">{item.meta}</p>
                   </div>
                   {item.score !== undefined ? (
-                    <span className="text-xs font-bold tabular-nums text-indigo-700 shrink-0">
+                    <span className={`text-xs font-bold tabular-nums shrink-0 inline-flex items-center gap-1 ${getScoreMood(item.score).textClass}`}>
+                      <span aria-hidden="true">{getScoreMood(item.score).emoji}</span>
                       {item.score}%
                     </span>
                   ) : (
@@ -1032,7 +1270,7 @@ export function DashboardView({
           )}
         </div>
 
-        <div className="lg:col-span-7 bg-white border border-slate-200 rounded-2xl p-6">
+        <div className="lg:col-span-7 bg-white/90 backdrop-blur-md border border-indigo-100/80 shadow-sm shadow-indigo-950/5 rounded-2xl p-6">
           <h2 className="font-display text-lg font-bold text-slate-900 mb-1">
             Quick launch in {activeSubject.name}
           </h2>
@@ -1081,6 +1319,16 @@ export function DashboardView({
           </div>
         </div>
       </div>
+
+      {/* B.Tech Classes, Sections & Separated Semester Subjects */}
+      {onChangeBtechClass && (
+        <BtechClassBrowser
+          value={btechClass}
+          onChange={onChangeBtechClass}
+          onLaunchSubject={handleLaunchBtechSubject}
+          compact
+        />
+      )}
 
       {/* Subtle Team Credit */}
       <div className="pt-2 text-center text-xs text-slate-400">

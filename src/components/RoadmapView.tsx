@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import {
   computeTopicMastery,
+  getLanguageMeta,
   getSubjectById,
   type AppLanguage,
   type StudyPlanStatus,
@@ -229,21 +230,28 @@ export function RoadmapView({
 
   return (
     <div className="space-y-6">
-      <div className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-        <div className="space-y-2 max-w-2xl">
-          <h1 className="font-display text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
+      <div className="study-hero-roadmap relative overflow-hidden rounded-2xl p-6 sm:p-8 text-white shadow-lg shadow-emerald-950/15 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-12 -right-12 w-56 h-56 rounded-full bg-teal-300/20 blur-2xl"
+        />
+        <div className="relative z-10 space-y-2 max-w-2xl">
+          <p className="text-xs font-semibold text-emerald-100">
+            My Progress & Learning Journey
+          </p>
+          <h1 className="font-display text-2xl sm:text-3xl font-bold text-white tracking-tight">
             Personalized Learning Roadmap
           </h1>
-          <p className="text-sm text-slate-600 leading-relaxed">
+          <p className="text-sm text-emerald-50/95 leading-relaxed">
             A 4-phase adaptive path in {subject.name} built from your quiz scores—with voice walkthroughs and syllabus upload support.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+        <div className="relative z-10 flex flex-wrap items-center gap-2.5 shrink-0">
           <button
             type="button"
             onClick={() => onNavigate('documents')}
-            className="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl border border-slate-200 bg-white text-slate-700 text-sm font-semibold hover:border-indigo-300 hover:text-indigo-700 cursor-pointer whitespace-nowrap"
+            className="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl border border-white/30 bg-white/12 backdrop-blur-md text-white text-sm font-semibold hover:bg-white/20 transition-colors cursor-pointer whitespace-nowrap"
           >
             <FileUp className="w-4 h-4" />
             Upload Syllabus
@@ -253,7 +261,7 @@ export function RoadmapView({
             type="button"
             onClick={() => void handleGenerate()}
             disabled={generating}
-            className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl study-gradient-bg text-white text-sm font-semibold shadow-md shadow-indigo-600/20 hover:opacity-95 disabled:opacity-60 cursor-pointer whitespace-nowrap"
+            className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-white text-emerald-900 text-sm font-bold shadow-md hover:bg-emerald-50 study-btn-lift disabled:opacity-60 cursor-pointer whitespace-nowrap"
           >
             {generating ? (
               <>
@@ -271,14 +279,100 @@ export function RoadmapView({
       </div>
 
       {milestones.length > 0 && (
-        <div className="bg-white border border-slate-200 rounded-2xl p-5 space-y-3">
-          <div className="flex items-center justify-between text-sm">
-            <span className="font-semibold text-slate-800">Overall roadmap completion</span>
-            <span className="font-mono tabular-nums font-bold text-indigo-700">
+        <div className="bg-white/90 backdrop-blur-md border border-indigo-100/80 shadow-sm shadow-indigo-950/5 rounded-2xl p-6 space-y-6">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="font-display text-lg font-bold text-slate-900">
+                Visual learning journey
+              </h2>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Progress smoothly from Beginner foundations to Advanced exam readiness
+              </p>
+            </div>
+            <span className="font-mono tabular-nums text-sm font-bold text-indigo-700">
               {completedCount}/{milestones.length} phases · {completionPercent}%
             </span>
           </div>
-          <div className="h-2.5 bg-slate-100 rounded-full overflow-hidden">
+
+          {/* Connected Animated Journey Track */}
+          <div className="relative pt-1">
+            <div className="hidden md:block absolute top-7 left-10 right-10 h-1 bg-slate-100 rounded-full overflow-hidden">
+              <motion.div
+                className="h-full study-gradient-bg rounded-full"
+                initial={false}
+                animate={{ width: `${completionPercent}%` }}
+                transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
+              />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 relative z-10">
+              {milestones.slice(0, 4).map((m, idx) => {
+                const isDone = m.status === 'completed';
+                const isActive = m.status === 'in_progress';
+                const stageEmoji = idx === 0 ? '🌱' : idx === 1 ? '🛠️' : idx === 2 ? '⚡' : '🏆';
+                const levelLabel =
+                  idx === 0
+                    ? 'Beginner'
+                    : idx === 1
+                      ? 'Intermediate'
+                      : idx === 2
+                        ? 'Advanced'
+                        : 'Exam Ready';
+                return (
+                  <motion.a
+                    key={`journey-${m.id}`}
+                    href={`#roadmap-phase-${m.id}`}
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: idx * 0.06, duration: 0.3 }}
+                    className={`rounded-xl border p-4 flex flex-col gap-2 transition-colors ${
+                      isDone
+                        ? 'border-emerald-200 bg-emerald-50/70'
+                        : isActive
+                          ? 'border-indigo-300 bg-indigo-50/70'
+                          : 'border-slate-200 bg-white hover:border-indigo-200'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span
+                        className={`w-10 h-10 rounded-xl flex items-center justify-center text-lg shadow-sm ${
+                          isDone
+                            ? 'bg-emerald-500 text-white'
+                            : isActive
+                              ? 'study-gradient-bg text-white'
+                              : 'bg-slate-100 text-slate-700'
+                        }`}
+                        aria-hidden="true"
+                      >
+                        {isDone ? '✓' : stageEmoji}
+                      </span>
+                      <span
+                        className={`text-[11px] font-semibold ${
+                          isDone
+                            ? 'text-emerald-700'
+                            : isActive
+                              ? 'text-indigo-700'
+                              : 'text-slate-500'
+                        }`}
+                      >
+                        {isDone ? 'Completed' : isActive ? 'In Progress' : 'Pending'}
+                      </span>
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-[11px] font-semibold text-indigo-600">
+                        Stage {m.phaseNumber} · {levelLabel}
+                      </p>
+                      <p className="text-xs font-bold text-slate-900 truncate mt-0.5">
+                        {m.title}
+                      </p>
+                    </div>
+                  </motion.a>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
             <motion.div
               className="h-full study-gradient-bg"
               initial={false}
@@ -319,10 +413,11 @@ export function RoadmapView({
             return (
               <motion.article
                 key={m.id}
+                id={`roadmap-phase-${m.id}`}
                 initial={{ opacity: 0, y: 12 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: idx * 0.04 }}
-                className={`bg-white border rounded-2xl p-6 space-y-4 ${
+                className={`bg-white border rounded-2xl p-6 space-y-4 scroll-mt-24 ${
                   isDone ? 'border-emerald-200 bg-emerald-50/15' : 'border-slate-200'
                 }`}
               >
@@ -340,7 +435,7 @@ export function RoadmapView({
                     <div className="min-w-0">
                       <p className="text-xs text-slate-500 tabular-nums">
                         {getSubjectById(m.subjectId).name} · {m.estimatedHours} hrs · Target {m.targetMastery}% ·{' '}
-                        {m.language === 'te' ? 'తెలుగు' : 'EN'}
+                        {getLanguageMeta(m.language).shortLabel}
                       </p>
                       <h3 className="font-display text-lg font-bold text-slate-900 mt-0.5">
                         {m.title}

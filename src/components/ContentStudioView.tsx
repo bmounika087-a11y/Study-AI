@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import {
   SUBJECTS,
+  getLanguageMeta,
   getSubjectById,
   type AppLanguage,
   type ContentType,
@@ -169,17 +170,25 @@ export function ContentStudioView({
 
   return (
     <div className="space-y-6">
-      <div className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 print:hidden">
-        <div className="mb-6">
-          <h1 className="font-display text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
+      <div className="bg-white/90 backdrop-blur-md border border-pink-100/90 shadow-sm shadow-fuchsia-950/5 rounded-2xl overflow-hidden print:hidden">
+        <div className="study-hero-content px-6 py-6 sm:px-8 sm:py-7 text-white relative overflow-hidden">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -top-12 -right-12 w-48 h-48 rounded-full bg-pink-200/20 blur-2xl"
+          />
+          <p className="relative z-10 text-xs font-semibold text-pink-100 mb-1">
+            Notes, Question Papers & Revision Sheets
+          </p>
+          <h1 className="relative z-10 font-display text-2xl sm:text-3xl font-bold text-white tracking-tight">
             Generative AI Content Studio
           </h1>
-          <p className="text-sm text-slate-600 mt-1.5">
+          <p className="relative z-10 text-sm text-pink-50/95 mt-1.5">
             Create tailored notes, quick summaries, model question papers, explanations, and revision sheets in{' '}
-            {language === 'te' ? 'Telugu (తెలుగు)' : 'English'}.
+            {getLanguageMeta(language).nativeLabel} ({getLanguageMeta(language).label}).
           </p>
         </div>
 
+        <div className="p-6 sm:p-8">
         <form onSubmit={handleGenerate} className="space-y-5">
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
             {FORMATS.map((fmt) => {
@@ -191,8 +200,8 @@ export function ContentStudioView({
                   onClick={() => setContentType(fmt)}
                   className={`px-3 py-2.5 rounded-xl border text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
                     active
-                      ? 'study-gradient-bg text-white border-transparent shadow-sm'
-                      : 'bg-slate-50 border-slate-200 text-slate-700 hover:border-indigo-300'
+                      ? 'bg-gradient-to-r from-pink-700 to-violet-700 text-white border-transparent shadow-sm'
+                      : 'bg-pink-50/40 border-pink-100 text-slate-700 hover:border-pink-300'
                   }`}
                 >
                   {CONTENT_TYPE_LABELS[fmt][language]}
@@ -241,7 +250,7 @@ export function ContentStudioView({
             <button
               type="submit"
               disabled={generating}
-              className="md:col-span-2 px-4 py-2.5 rounded-lg bg-slate-900 text-white text-sm font-semibold hover:bg-slate-800 disabled:opacity-60 inline-flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap"
+              className="md:col-span-2 px-4 py-2.5 rounded-lg bg-gradient-to-r from-pink-700 to-violet-700 study-btn-lift text-white text-sm font-semibold hover:opacity-95 disabled:opacity-60 inline-flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap"
             >
               {generating ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Generate'}
             </button>
@@ -253,11 +262,12 @@ export function ContentStudioView({
             {error}
           </div>
         )}
+        </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Saved Library Sidebar */}
-        <aside className="lg:col-span-4 bg-white border border-slate-200 rounded-2xl p-5 space-y-3 print:hidden">
+        <aside className="lg:col-span-4 bg-white/90 backdrop-blur-md border border-indigo-100/80 shadow-sm shadow-indigo-950/5 rounded-2xl p-5 space-y-3 print:hidden">
           <div className="flex items-center justify-between">
             <h2 className="font-display text-base font-bold text-slate-900">Your library</h2>
             <span className="text-xs text-slate-500 tabular-nums">{items.length}</span>
@@ -288,7 +298,7 @@ export function ContentStudioView({
                       >
                         <p className="text-[11px] text-slate-500 truncate">
                           {CONTENT_TYPE_LABELS[item.contentType].en} ·{' '}
-                          {item.language === 'te' ? 'తెలుగు' : 'EN'}
+                          {getLanguageMeta(item.language).shortLabel}
                         </p>
                         <p className="text-sm font-semibold text-slate-900 truncate mt-0.5">
                           {item.title}
@@ -311,7 +321,7 @@ export function ContentStudioView({
         </aside>
 
         {/* Active Generated Document Viewer */}
-        <div className="lg:col-span-8 bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 min-h-[420px]">
+        <div className="lg:col-span-8 bg-white/90 backdrop-blur-md border border-indigo-100/80 shadow-sm shadow-indigo-950/5 rounded-2xl p-6 sm:p-8 min-h-[420px]">
           {!activeDoc ? (
             <div className="h-full flex flex-col items-center justify-center text-center py-16 text-slate-500 gap-2">
               <FileText className="w-8 h-8 text-indigo-300" />
